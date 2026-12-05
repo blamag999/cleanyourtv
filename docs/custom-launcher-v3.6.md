@@ -4,6 +4,12 @@ Bản custom giữ lưới 5 ứng dụng mỗi hàng và chừa khoảng trốn
 
 Hình nền dùng 14 ảnh từ [bộ Scenes](../themes/scenes/), đóng gói khi build. Nút nguồn cần trợ năng của chính launcher để mở menu nguồn Android. Trên thiết bị thử, 3.6 đã được đặt làm Home mặc định qua package `com.gathin.tvhome.preview`. Việc đổi hình nền, trở về đúng vị trí trên thanh sau khi nhấn Back, mở Wi-Fi và hộp xác nhận gỡ cài đặt đã được thử trên MiTV-AFMU0, Android API 34.
 
+## Gán nút remote
+
+Trên MiTV-AFMU0, bật trợ năng **Màn hình chính** của CleanYourTV 3.6. Giữ OK trên biểu tượng **Cài đặt Mi Box** để mở **Gán nút remote**. Bấm nhanh biểu tượng sẽ mở cài đặt hệ thống. Bảng cho chọn ứng dụng, thư viện, Wi-Fi, cài đặt, màn hình chờ hoặc **Bỏ gán**.
+
+Ánh xạ mặc định gồm YouTube → YouTube, Prime Video → Apple TV, Apps → Thư viện ứng dụng, Xiaomi TV+ → Phim4K và Mic → Tìm kiếm trong app đang dùng. Tìm kiếm cần firmware chuyển phím Mic cho trợ năng và ứng dụng có điểm mở tìm kiếm công khai. Nếu ứng dụng thiếu điểm mở đó, launcher hiện thông báo ngắn. Chọn **Trả về Giọng nói** trên hàng Mic để giao nút lại cho hệ thống. Các phím điều hướng và âm lượng vẫn dùng hành vi hệ thống. Lựa chọn mới có hiệu lực ngay và được lưu trong dữ liệu của launcher. Sau khi cài mới, bảng dùng lại ánh xạ mặc định. [Sơ đồ phím theo thiết bị](../examples/xiaomi-mitv-afmu0/README.md#remote-buttons)
+
 ## Build trên Windows
 
 Chuẩn bị JDK 17, Android SDK 34 và Platform Tools. Từ thư mục gốc của repo:
@@ -23,5 +29,7 @@ APK nằm tại `launcher/app/build/outputs/apk/release/app-release.apk`. Khi c�
 ```
 
 Dùng `-Serial` nếu có nhiều thiết bị kết nối. Dùng `-VerifyOnly` để đối chiếu profile mà không thay đổi box và không cần APK. Script kiểm tra model, tên thiết bị và API Android trước khi áp dụng. Script cài launcher, xác minh Home đã mở được rồi mới áp dụng các mục trong profile. Gói chưa cài được bỏ qua. Nhật ký trạng thái nằm trong phiên PowerShell.
+
+Profile Mi Box bật trợ năng của CleanYourTV để nút nguồn và các nút remote hoạt động sau khi cài lại. Các profile khác chỉ bật trợ năng này khi đặt `enableHomeKeyHelper` thành `true`.
 
 Profile chỉ chứa tên gói và chính sách chạy nền. Sau khi đặt lại box, việc cài các ứng dụng, đăng nhập tài khoản, kết nối Wi-Fi và chọn lại hình nền thực hiện theo cài đặt của người dùng. Để thêm box khác, tạo một JSON bên cạnh profile Mi Box với các trường `device`, `model`, `sdk`, `disabledPackages` và `restrictedBackgroundPackages` sau khi xác minh trên đúng thiết bị.

@@ -13,6 +13,7 @@ import android.provider.Settings;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -358,7 +359,7 @@ final class RemoteKeys {
     static boolean isAction(String target) {
         switch (target) {
             case "back": case "home": case "recents": case "mute": case "sleep":
-            case "screensaver": case "settings": case "wifi": case "library": case "ignore":
+            case "screensaver": case "settings": case "wifi": case "library": case "search": case "ignore":
                 return true;
             default:
                 return false;
@@ -400,6 +401,12 @@ final class RemoteKeys {
                 break;
             case "wifi":
                 start(ctx, SystemSettings.intent(ctx, Settings.ACTION_WIFI_SETTINGS));
+                break;
+            case "search":
+                if (frontPackage.isEmpty() || frontPackage.equals(ctx.getPackageName())
+                        || !start(ctx, new Intent(Intent.ACTION_SEARCH).setPackage(frontPackage))) {
+                    Toast.makeText(ctx, R.string.remote_search_unavailable, Toast.LENGTH_SHORT).show();
+                }
                 break;
             case "library":
                 // Home with the App library open on top; Home does nothing when app_library is off.

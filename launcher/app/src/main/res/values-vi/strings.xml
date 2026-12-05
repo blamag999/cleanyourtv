@@ -131,4 +131,16 @@
     <string name="simple_power_confirm">Mở menu nguồn hệ thống?</string>
     <string name="simple_power_unavailable">Để mở menu nguồn, bật trợ năng CleanYourTV trong Cài đặt Mi Box → Trợ năng.</string>
     <string name="simple_uninstall">Gỡ cài đặt</string>
+    <string name="remote_button_youtube">YouTube</string>
+    <string name="remote_button_prime">Prime Video</string>
+    <string name="remote_button_apps">Apps</string>
+    <string name="remote_button_xiaomi">Xiaomi TV+</string>
+    <string name="remote_button_settings">Gán nút remote</string>
+    <string name="remote_button_unassigned">Bỏ gán</string>
+    <string name="remote_button_row">%1$s → %2$s</string>
+    <string name="remote_screensaver">Màn hình chờ</string>
+    <string name="remote_button_mic">Mic</string>
+    <string name="remote_button_voice">Trả về Giọng nói</string>
+    <string name="remote_button_search">Tìm kiếm trong app đang dùng</string>
+    <string name="remote_search_unavailable">Ứng dụng này không hỗ trợ mở tìm kiếm từ remote.</string>
 </resources>

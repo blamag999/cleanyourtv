@@ -250,6 +250,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** App of the last focused tile, so focus follows it when the app list changes. */
     private static String lastFocusedKey;
     private static int returnTopAction = -1;
+    private static int topReturnRow = RecyclerView.NO_POSITION;
+    private static int topReturnOffset;
     private boolean restoreQuickActionPending;
     private float density;
     /** Module cards (res/values/config.xml, module_cards): discovered on resume, shown only after the owner's Show. */
@@ -910,6 +912,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return true;
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                 // Back to the dock tile Up came from, not wherever the focus finder lands.
+                returnTopAction = -1;
+                topReturnRow = RecyclerView.NO_POSITION;
                 focusTile(singleRow ? lastFocused : lastFocused % COLUMNS);
                 return true;
             }
@@ -1884,18 +1888,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         View item = (View) card.getParent();
         if (dockRow && (singleRow || position < COLUMNS)) {
-            // Dock: park it at the bottom of the screen and show the top shelf for this app. In a single row
-            // every tile is in the dock's row, which never scrolls vertically.
-            int decoratedTop = item.getTop() - (int) (6 * density);
-            int dy = decoratedTop - grid.getPaddingTop();
-            // A 1px mismatch used to start a scroll on every dock move. Only scroll when the row is
-            // actually off; reduced motion does it in one jump so it does not fight the highlight.
-            boolean scroll = !singleRow && Math.abs(dy) > (int) (8 * density);
-            if (scroll) {
-                if (!animations || reducedMotion) grid.scrollBy(0, dy);
-                else grid.smoothScrollBy(0, dy);
-            }
-            showHero(position, scroll ? r.top - dy : r.top);
+            // Keep an already visible dock at its current position when focus returns from the header.
+            int dy = item.getTop() < 0 ? item.getTop()
+                    : item.getBottom() > grid.getHeight() ? item.getBottom() - grid.getHeight() : 0;
+            if (!singleRow && dy != 0) grid.scrollBy(0, dy);
+            showHero(position, r.top - dy);
         } else {
             // Below the dock (or in a plain grid) the glow follows the tile without the big name; letting it
             // fade out left the grid on plain black.
@@ -2311,9 +2308,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         settings.setOnClickListener(v -> {
             v.requestFocus();
             rememberTopAction(v);
+            rememberTopViewport();
             open(systemIntent(Settings.ACTION_SETTINGS));
         });
-        settings.setOnLongClickListener(null);
+        if (RemoteButtonSettings.supported()) {
+            settings.setOnLongClickListener(v -> {
+                v.requestFocus();
+                rememberTopAction(v);
+                rememberTopViewport();
+                RemoteButtonSettings.show(this);
+                return true;
+            });
+        } else {
+            settings.setOnLongClickListener(null);
+        }
 
         TextView power = simpleTopAction(bar, R.string.power_menu, R.drawable.simple_restart, v -> showPowerConfirmation());
         TextView wifi = simpleTopAction(bar, R.string.wifi, R.drawable.ic_wifi,
@@ -2340,6 +2348,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         button.setOnClickListener(v -> {
             v.requestFocus();
             rememberTopAction(v);
+            rememberTopViewport();
             action.onClick(v);
         });
         topAppButtons.add(button);
@@ -2354,12 +2363,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         else if (view.getId() == R.id.card || view.getId() == R.id.btnLibrary) returnTopAction = -1;
     }
 
+    private void rememberTopViewport() {
+        GridLayoutManager layout = (GridLayoutManager) grid.getLayoutManager();
+        int first = layout.findFirstVisibleItemPosition();
+        View anchor = layout.findViewByPosition(first);
+        if (anchor == null) return;
+        topReturnRow = first;
+        topReturnOffset = layout.getDecoratedTop(anchor) - grid.getPaddingTop();
+        restoreQuickActionPending = true;
+    }
+
     private boolean restoreTopAction() {
         if (returnTopAction < 0) return false;
         View button = returnTopAction < topAppButtons.size() ? topAppButtons.get(returnTopAction)
                 : findViewById(R.id.btnSettings);
         if (button == null || !button.requestFocus()) return false;
         restoreQuickActionPending = false;
+        if (topReturnRow != RecyclerView.NO_POSITION && topReturnRow < adapter.getItemCount()) {
+            GridLayoutManager layout = (GridLayoutManager) grid.getLayoutManager();
+            View anchor = layout.findViewByPosition(topReturnRow);
+            if (anchor == null || layout.getDecoratedTop(anchor) - grid.getPaddingTop() != topReturnOffset) {
+                layout.scrollToPositionWithOffset(topReturnRow, topReturnOffset);
+            }
+            topReturnRow = RecyclerView.NO_POSITION;
+        }
         return true;
     }
 

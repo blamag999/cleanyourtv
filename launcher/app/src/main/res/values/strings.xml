@@ -163,4 +163,16 @@
     <string name="simple_power_confirm">Open the system power menu?</string>
     <string name="simple_power_unavailable">To open the power menu, enable the CleanYourTV helper under Mi Box Settings → Accessibility.</string>
     <string name="simple_uninstall">Uninstall app</string>
+    <string name="remote_button_youtube">YouTube</string>
+    <string name="remote_button_prime">Prime Video</string>
+    <string name="remote_button_apps">Apps</string>
+    <string name="remote_button_xiaomi">Xiaomi TV+</string>
+    <string name="remote_button_settings">Remote shortcuts</string>
+    <string name="remote_button_unassigned">Unassigned</string>
+    <string name="remote_button_row">%1$s → %2$s</string>
+    <string name="remote_screensaver">Screensaver</string>
+    <string name="remote_button_mic">Microphone</string>
+    <string name="remote_button_voice">Restore voice search</string>
+    <string name="remote_button_search">Search in current app</string>
+    <string name="remote_search_unavailable">This app does not expose text search.</string>
 </resources>

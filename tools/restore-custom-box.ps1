@@ -50,6 +50,7 @@ if ($product -ne $profile.device -or ($model -replace '-','_') -ne ($profile.mod
 
 $launcher = 'com.gathin.tvhome.preview/com.gathin.tvhome.MainActivity'
 $launcherPackage = ($launcher -split '/')[0]
+$homeHelper = "$launcherPackage/com.gathin.tvhome.HomeKeyService"
 $previousHome = Read-Home
 $disabledProfile = @($profile.disabledPackages | Where-Object { $_ })
 $backgroundProfile = @($profile.restrictedBackgroundPackages | Where-Object { $_ })
@@ -77,6 +78,10 @@ if ($VerifyOnly) {
     $off = @($knownInstalled | Where-Object { $_ -in $disabledBefore })
     $restricted = @($restrictedInstalled | Where-Object { Background-IsRestricted $_ })
     "Verified: $($off.Count)/$($disabledProfile.Count) disabled, $($restricted.Count)/$($backgroundProfile.Count) background restrictions. No changes made."
+    if ($profile.enableHomeKeyHelper -eq $true) {
+        $configured = (Invoke-Box @('shell','settings','get','secure','enabled_accessibility_services')) -join ''
+        "CleanYourTV remote helper enabled: $(($configured -split ':') -contains $homeHelper)."
+    }
     return
 }
 if (!$ApkPath) { throw '-ApkPath is required unless -VerifyOnly is used.' }
@@ -130,6 +135,17 @@ foreach ($name in $knownInstalled) {
     if ($name -notin $after) { $errors.Add("Disabled state not verified: $name") }
 }
 if (((Read-Home) -split '/')[0] -ne $launcherPackage) { $errors.Add('HOME verification failed.') }
+if ($profile.enableHomeKeyHelper -eq $true -and !$errors.Count) {
+    $configured = (Invoke-Box @('shell','settings','get','secure','enabled_accessibility_services')) -join ''
+    $services = @($configured -split ':' | Where-Object { $_ -and $_ -ne 'null' })
+    if ($services -notcontains $homeHelper) {
+        Invoke-Box @('shell','settings','put','secure','enabled_accessibility_services',
+            (($services + @($homeHelper)) -join ':')) | Out-Null
+    }
+    Invoke-Box @('shell','settings','put','secure','accessibility_enabled','1') | Out-Null
+    $verified = (Invoke-Box @('shell','settings','get','secure','enabled_accessibility_services')) -join ''
+    if (($verified -split ':') -notcontains $homeHelper) { $errors.Add('CleanYourTV remote helper was not enabled.') }
+}
 if ($errors.Count) { throw ($errors -join [Environment]::NewLine) }
 "Verified HOME: $(Read-Home)."
 "Disabled: $($knownInstalled.Count)/$($disabledProfile.Count). Background restricted: $($restrictedInstalled.Count)/$($backgroundProfile.Count)."

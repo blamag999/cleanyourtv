@@ -2,6 +2,7 @@
   "device": "twilight",
   "model": "MiTV-AFMU0",
   "sdk": 34,
+  "enableHomeKeyHelper": true,
   "disabledPackages": [
     "com.mitv.videoplayer",
     "com.xiaomi.tvqs.overseas.y24",
