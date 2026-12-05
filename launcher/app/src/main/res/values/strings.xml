@@ -158,4 +158,9 @@
     <string name="clock_format_system">System</string>
     <string name="clock_format_12">12-hour</string>
     <string name="clock_format_24">24-hour</string>
+    <string name="simple_cpu">CPU usage</string>
+    <string name="simple_ram">Available RAM</string>
+    <string name="simple_power_confirm">Open the system power menu?</string>
+    <string name="simple_power_unavailable">To open the power menu, enable the CleanYourTV helper under Mi Box Settings → Accessibility.</string>
+    <string name="simple_uninstall">Uninstall app</string>
 </resources>

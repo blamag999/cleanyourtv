@@ -2,7 +2,16 @@ plugins {
     id 'com.android.application'
 }
 
+def sceneAssets = layout.buildDirectory.dir('generated/sceneAssets')
+def stageSceneAssets = tasks.register('stageSceneAssets', Sync) {
+    from(rootProject.file('../themes/scenes/wallpapers')) {
+        include '*.jpg'
+    }
+    into(sceneAssets.map { it.dir('preview-scenes') })
+}
+
 android {
+    sourceSets.main.assets.srcDir(sceneAssets)
     namespace 'com.gathin.tvhome'
     compileSdk 34
 
@@ -41,6 +50,8 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+tasks.named('preBuild').configure { dependsOn(stageSceneAssets) }
 
 dependencies {
     implementation 'androidx.recyclerview:recyclerview:1.3.2'

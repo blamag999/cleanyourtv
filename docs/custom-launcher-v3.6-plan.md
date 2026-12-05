@@ -1,5 +1,7 @@
 # Kế hoạch tùy chỉnh CleanYourTV 3.6
 
+Mã nguồn đã thử trên Mi Box và cách build, cài lại được ghi trong [Hướng dẫn bản custom](custom-launcher-v3.6.md). Hướng dẫn đó mô tả trạng thái đã triển khai. Nội dung bên dưới lưu lịch sử phân tích và các phương án đã xem xét.
+
 ## Phạm vi triển khai đã chốt
 
 Dùng CleanYourTV 3.6 làm baseline. Đợt tùy chỉnh đầu gồm hai thay đổi:

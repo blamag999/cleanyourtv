@@ -126,4 +126,9 @@
     <string name="clock_format_system">Hệ thống</string>
     <string name="clock_format_12">12 giờ</string>
     <string name="clock_format_24">24 giờ</string>
+    <string name="simple_cpu">Mức sử dụng CPU</string>
+    <string name="simple_ram">RAM khả dụng</string>
+    <string name="simple_power_confirm">Mở menu nguồn hệ thống?</string>
+    <string name="simple_power_unavailable">Để mở menu nguồn, bật trợ năng CleanYourTV trong Cài đặt Mi Box → Trợ năng.</string>
+    <string name="simple_uninstall">Gỡ cài đặt</string>
 </resources>

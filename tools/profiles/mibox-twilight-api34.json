@@ -1,0 +1,41 @@
+{
+  "device": "twilight",
+  "model": "MiTV-AFMU0",
+  "sdk": 34,
+  "disabledPackages": [
+    "com.mitv.videoplayer",
+    "com.xiaomi.tvqs.overseas.y24",
+    "com.xiaomi.mitv.smartshare",
+    "com.xiaomi.wfdsinkhelperservice",
+    "com.xiaomi.mi_connect_service",
+    "com.google.android.marvin.talkback",
+    "com.google.android.apps.mediashell",
+    "com.google.android.tungsten.setupwraith",
+    "com.xm.webcontent",
+    "com.xiaomi.mimusic2",
+    "com.mitv.gallery",
+    "com.xiaomi.statistic",
+    "com.android.printspooler",
+    "com.amazon.amazonvideo.livingroom",
+    "android.autoinstalls.config.soc.amlogic",
+    "com.google.android.syncadapters.calendar",
+    "com.mitv.tvhome.oemtab",
+    "com.mitv.tvhome.michannel",
+    "com.google.android.youtube.tvmusic",
+    "com.android.tv.feedbackconsent",
+    "com.miui.tv.analytics",
+    "com.google.android.feedback",
+    "com.google.android.play.games",
+    "com.mitv.tvhome.atv",
+    "com.mitv.tvhome.mitvplus",
+    "com.google.android.apps.tv.launcherx",
+    "com.spocky.projengmenu"
+  ],
+  "restrictedBackgroundPackages": [
+    "com.netflix.ninja",
+    "com.stremio.one",
+    "com.apple.atve.androidtv.appletv",
+    "net.fptplay.ottbox",
+    "com.google.android.youtube.tv"
+  ]
+}

@@ -41,7 +41,6 @@ import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -112,7 +111,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     static int COLUMNS = 4;
     private boolean rtlAppGrid;
     private static final long MINUTE_MS = 60_000L;
-    private static final long STATS_MS = 10_000L;
+    private static final long STATS_MS = 5_000L;
     /**
      * 2025-01-01. TVs without a clock battery boot at the epoch (08:00 in China) and keep it until network
      * time arrives; the clock, date and greeting stay hidden before then.
@@ -250,6 +249,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private static int lastFocused = 0;
     /** App of the last focused tile, so focus follows it when the app list changes. */
     private static String lastFocusedKey;
+    private static int returnTopAction = -1;
+    private boolean restoreQuickActionPending;
     private float density;
     /** Module cards (res/values/config.xml, module_cards): discovered on resume, shown only after the owner's Show. */
     private boolean moduleCards;
@@ -579,6 +580,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnWifi = findViewById(R.id.btnWifi);
         shamsiDate = findViewById(R.id.shamsiDate);
         stats = findViewById(R.id.stats);
+        LinearLayout dates = (LinearLayout) findViewById(R.id.lunarDate).getParent();
+        ((ViewGroup) stats.getParent()).removeView(stats);
+        LinearLayout.LayoutParams statsLayout = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        statsLayout.topMargin = Math.round(3 * density);
+        dates.addView(stats, statsLayout);
+        dates.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout clockAndDates = (LinearLayout) dates.getParent();
+        clockAndDates.setBaselineAligned(false);
+        clockAndDates.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams dateLayout = (LinearLayout.LayoutParams) dates.getLayoutParams();
+        dateLayout.gravity = Gravity.CENTER_VERTICAL;
+        dateLayout.bottomMargin = 0;
+        dates.setLayoutParams(dateLayout);
+        ((TextView) findViewById(R.id.clock)).setTextSize(56);
         raceCalendar = cfg.raceCalendar;
         racePanel = findViewById(R.id.racePanel);
         raceKicker = findViewById(R.id.raceKicker);
@@ -705,51 +721,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         adapter.setSavedOrder(Order.ranks(savedOrder, dockApps), Order.docked(savedOrder, dockApps));
         grid.setAdapter(adapter);
 
-        // tvOS layout: push the dock row towards the bottom of the screen, leaving room for
-        // rows_below_dock grid rows under it; the rest of the grid stays below until you press Down.
-        int rowsBelowDock = cfg.rowsBelowDock;
+        // Leave an empty tile-height between the header and the dock.
         grid.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            int h = b - t;
-            // Item height follows the tile size, which follows the columns and the rows that must fit (AppAdapter.tileWidthPx).
-            int inner = (r - l) - grid.getPaddingLeft() - grid.getPaddingRight();
-            int tileW = AppAdapter.tileWidthPx(inner, h, COLUMNS, rowsBelowDock, cfg.dockTitle, cfg.dockRow, density);
-            int itemH = AppAdapter.itemHeightPx(AppAdapter.tileHeightPx(tileW), density);
-            int dockRow = itemH + (int) (AppAdapter.DOCK_EXTRA_DP * density);   // item height plus DockDecoration offsets
-            int gridRows = itemH * rowsBelowDock;
-            // Keep the hero below the header when the library is enabled on a short screen,
-            // even when the theme requests an extra visible row below the dock.
-            int shelfClearance = cfg.appLibrary ? hero.getMeasuredHeight() + (int) (40 * density) : 0;
-            int want = Math.max(shelfClearance, h - dockRow - gridRows - (int) (AppAdapter.BOTTOM_ROOM_DP * density));
-            // Where the rows cannot fit even at the smallest tile (3 rows with the title on), the title keeps its
-            // room above the dock and the last rows run off the bottom instead of the title drawing over the clock.
-            if (MainActivity.this.dockRow && cfg.dockTitle && rowsBelowDock > 0) want = Math.max(want, (int) (AppAdapter.TITLE_ROOM_DP * density));
-            // No dock to push down: the grid starts at the top, with room for the first row's zoom and glass.
-            if (!MainActivity.this.dockRow) want = (int) (AppAdapter.TOP_ROOM_DP * density);
-            // A single row never shows the names under its tiles (the title above the row names the app), so the
-            // 7dp gap and 22dp label item_app.xml keeps for them would only lift the row: sit it that much lower.
-            if (singleRow && !cfg.alwaysShowNames) want += (int) (29 * density);
-            if (grid.getPaddingTop() != want) {
-                grid.setPadding(grid.getPaddingLeft(), want, grid.getPaddingRight(), grid.getPaddingBottom());
-                // A vertical grid parks the dock on the new padding line by scrolling (onTileFocused); a sideways
-                // row cannot scroll vertically, and the layout request made from inside this layout pass is
-                // dropped, so lay the row out again on the next frame. The glass and the title were placed for the
-                // old position, so fit them again once it has moved.
-                if (singleRow) grid.post(() -> {
-                    grid.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
-                        @Override
-                        public void onGlobalLayout() {
-                            grid.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-                            int pos = Math.max(0, Math.min(lastFocused, adapter.appCount() - 1));
-                            RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(pos);
-                            View card = vh == null ? null : vh.itemView.findViewById(R.id.card);
-                            if (card != null && card.isFocused()) onTileFocused(pos, card);
-                        }
-                    });
-                    grid.requestLayout();
-                });
+            int width = r - l - grid.getPaddingLeft() - grid.getPaddingRight();
+            if (width <= 0) return;
+            int tile = AppAdapter.tileWidthPx(width, b - t, COLUMNS, cfg.rowsBelowDock,
+                    cfg.dockTitle, cfg.dockRow, density);
+            int gap = AppAdapter.tileHeightPx(tile);
+            if (grid.getPaddingTop() != gap) {
+                grid.setPadding(grid.getPaddingLeft(), gap, grid.getPaddingRight(), grid.getPaddingBottom());
+                grid.post(grid::requestLayout);
             }
-            // Cold start or column count > 4: the first focus can run before the grid has its final width or
-            // padding, leaving the glass at the XML design size until a key is pressed.
             grid.post(this::refitGlass);
         });
 
@@ -867,7 +849,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             libraryFromTopBar = true;   // closing it goes back to this button, not to the pill after the last row
         });
         btnLibraryTop.setVisibility(cfg.libraryButton && cfg.appLibrary ? View.VISIBLE : View.GONE);
-        addTopBarApps(cfg.topBarApps, cfg.launchActions);
+
         iconOnlyButtons = cfg.iconOnlyButtons;
         topMenu = cfg.topMenu;
         wifiIconOnly = iconOnlyButtons && cfg.wifiLabelWidth <= 0;
@@ -914,6 +896,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             return true;
         });
 
+        for (View button : Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop)) {
+            button.setVisibility(View.GONE);
+        }
+        showInputsPill = false;
+        setupSimpleTopBar((TextView) btnSettings);
+
         // Keep focus on the top bar at its ends and at the top: Android's focus finder would otherwise
         // jump to a tile far below when there is nothing in that direction.
         boolean rtlMenuBar = getResources().getBoolean(R.bool.rtl_menu_bar);
@@ -947,7 +935,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                         .setDuration(reducedMotion ? Motion.REDUCED_MS : 160).start());
             }
         }
-        if (festive) applyFestiveSkin((TextView) btnInputs, (TextView) btnSettings);
+
 
         // Hide the glass when focus leaves the tiles.
         // Taken off in onDestroy: recreate() keeps the window, and a listener left on it held every earlier Home.
@@ -1064,11 +1052,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         return true;
     }
 
-    /**
-     * Home pressed while Home is already in front: singleTask delivers it here, then onResume runs.
-     * Back to the top with the first dock tile focused, like the stock launcher. Back from an app
-     * never comes this way, so returning to the app you left from is unchanged (#118).
-     */
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -1077,16 +1060,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (openInputsIfAsked(intent)) return;
         if (intent == null || !intent.hasCategory(Intent.CATEGORY_HOME)) return;
         if (gameDay != null && !stopped) gameDay.read();
-        grid.scrollToPosition(0);
-        lastFocused = 0;
-        lastFocusedKey = adapter.getItemCount() > 0 ? adapter.keyAt(0) : null;
-        if (stopped) {
-            tileRefresh.onHomeAgain();
-        } else {
-            // Still on screen (the quick panel was over it, or Home was already in front): the tiles are current,
-            // so only go back to the first one; rebuilding would replay the entrance animation for nothing.
-            grid.post(() -> focusTile(0));
-        }
+        if (stopped) tileRefresh.onHomeAgain();
+        else if (getCurrentFocus() == null) restoreFocus();
     }
 
     @Override
@@ -1109,6 +1084,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         super.onResume();
         resumed = true;
         inFront = true;
+        restoreQuickActionPending = returnTopAction >= 0;
+        if (restoreQuickActionPending) root.post(() -> {
+            if (hasWindowFocus() && restoreQuickActionPending) restoreTopAction();
+        });
         // A festival that started or ended while Home was in the background: rebuild with or without it.
         if (festive != festival.active(LocalDate.now())) {
             recreate();
@@ -1302,7 +1281,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         grid.post(() -> {
             int pos = adapter.positionOf(returnKey);
             if (returnToLibrary || libraryFocusPending) focusLibrary();
-            else focusTile(pos >= 0 ? pos : returnSlot);
+            else if (!restoreTopAction()) focusTile(pos >= 0 ? pos : returnSlot);
             tilesReady = true;
             startPendingSettingsReorder();
             showCardPrompt();
@@ -1323,6 +1302,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     @Override
     protected void onPause() {
+        rememberTopAction(getCurrentFocus());
         super.onPause();
         resumed = false;
         inFront = false;
@@ -1396,6 +1376,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (hasFocus) {
             startPendingSettingsReorder();
             if (libraryFocusPending && appLibrary == null) focusLibrary();
+            else if (restoreQuickActionPending) restoreTopAction();
             showCardPrompt();
         } else {
             cancelHoldOk();   // a dialog or another window took the remote while OK was held
@@ -2306,16 +2287,124 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Handler bg = new Handler(statsThread.getLooper());
         statsBg = bg;
         bg.post(new Runnable() {
+            private boolean firstSample = true;
+
             @Override
             public void run() {
                 if (statsBg != bg) return;
-                String line = readStatsLine();
+                StatReading reading = readStats();
                 handler.post(() -> {
-                    if (showStats && stats != null && statsBg == bg) stats.setText(line);
+                    if (showStats && stats != null && statsBg == bg) showStatsReading(reading);
                 });
-                if (statsBg == bg) bg.postDelayed(this, STATS_MS);
+                if (statsBg == bg) bg.postDelayed(this, firstSample ? 750L : STATS_MS);
+                firstSample = false;
             }
         });
+    }
+
+    private void setupSimpleTopBar(TextView settings) {
+        ViewGroup bar = findViewById(R.id.topButtons);
+        settings.setText(R.string.settings);
+        settings.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_settings, 0, 0, 0);
+        makeIconOnly(settings);
+        settings.setFocusableInTouchMode(true);
+        settings.setOnClickListener(v -> {
+            v.requestFocus();
+            rememberTopAction(v);
+            open(systemIntent(Settings.ACTION_SETTINGS));
+        });
+        settings.setOnLongClickListener(null);
+
+        TextView power = simpleTopAction(bar, R.string.power_menu, R.drawable.simple_restart, v -> showPowerConfirmation());
+        TextView wifi = simpleTopAction(bar, R.string.wifi, R.drawable.ic_wifi,
+                v -> open(systemIntent(Settings.ACTION_WIFI_SETTINGS)));
+        TextView wallpaper = simpleTopAction(bar, R.string.wallpaper_label, R.drawable.simple_wallpaper, this::showScenePicker);
+        int index = bar.indexOfChild(settings);
+        if (getResources().getBoolean(R.bool.rtl_menu_bar)) {
+            bar.addView(wallpaper, index + 1);
+            bar.addView(wifi, index + 2);
+            bar.addView(power, index + 3);
+        } else {
+            bar.addView(power, index);
+            bar.addView(wifi, index + 1);
+            bar.addView(wallpaper, index + 2);
+        }
+    }
+
+    private TextView simpleTopAction(ViewGroup bar, int label, int icon, View.OnClickListener action) {
+        TextView button = (TextView) getLayoutInflater().inflate(R.layout.top_app_button, bar, false);
+        button.setId(View.generateViewId());
+        button.setContentDescription(getText(label));
+        button.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
+        button.setFocusableInTouchMode(true);
+        button.setOnClickListener(v -> {
+            v.requestFocus();
+            rememberTopAction(v);
+            action.onClick(v);
+        });
+        topAppButtons.add(button);
+        return button;
+    }
+
+    private void rememberTopAction(View view) {
+        if (view == null) return;
+        int index = topAppButtons.indexOf(view);
+        if (index >= 0) returnTopAction = index;
+        else if (view.getId() == R.id.btnSettings) returnTopAction = topAppButtons.size();
+        else if (view.getId() == R.id.card || view.getId() == R.id.btnLibrary) returnTopAction = -1;
+    }
+
+    private boolean restoreTopAction() {
+        if (returnTopAction < 0) return false;
+        View button = returnTopAction < topAppButtons.size() ? topAppButtons.get(returnTopAction)
+                : findViewById(R.id.btnSettings);
+        if (button == null || !button.requestFocus()) return false;
+        restoreQuickActionPending = false;
+        return true;
+    }
+
+    private void showPowerConfirmation() {
+        boolean supported = HomeKeyService.canOpenPowerMenu();
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.power_menu)
+                .setMessage(supported ? R.string.simple_power_confirm : R.string.simple_power_unavailable)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (d, which) -> {
+                    if (supported) HomeKeyService.openPowerMenu();
+                }).show();
+        View cancel = dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
+        cancel.setFocusableInTouchMode(true);
+        cancel.requestFocus();
+    }
+
+    private void showScenePicker(View opener) {
+        List<File> scenes = BundledScenes.list(this);
+        if (scenes.isEmpty()) return;
+        java.util.Locale locale = getResources().getConfiguration().getLocales().get(0);
+        String[] names = new String[scenes.size()];
+        String[] vietnamese = {"Núi lúc chạng vạng", "Bờ biển vàng", "Hồ dưới trăng", "Cực quang",
+                "Đồi cát", "Trên tầng mây", "Hồ gương", "Đồi chè", "Ánh hồng trên núi", "Phố lên đèn",
+                "Khinh khí cầu lúc bình minh", "Mùa mưa", "Bờ biển và hải đăng", "Thung lũng mùa thu"};
+        android.content.SharedPreferences prefs = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
+        String current = prefs.getString(Config.WALLPAPER_CHOICE_KEY, scenes.get(0).getName());
+        int checked = 0;
+        for (int i = 0; i < scenes.size(); i++) {
+            String name = scenes.get(i).getName();
+            names[i] = "vi".equals(locale.getLanguage()) ? vietnamese[i]
+                    : name.substring(3, name.length() - 4).replace('-', ' ');
+            if (name.equals(current)) checked = i;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.wallpaper_label)
+                .setSingleChoiceItems(names, checked, (dialog, which) -> {
+                    dialog.dismiss();
+                    prefs.edit().putString(Config.WALLPAPER_CHOICE_KEY, scenes.get(which).getName()).apply();
+                    opener.requestFocus();
+                    rememberTopAction(opener);
+                    recreate();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void stopStats() {
@@ -2329,29 +2418,43 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (!showStats) stats.setVisibility(View.GONE);
     }
 
-    /** One quiet line, e.g. "CPU 8%  ·  Memory 430 MB free  ·  Storage 3.1 GB free". Runs off the main thread. */
-    private static void appendStat(StringBuilder line, String part) {
-        if (line.length() > 0) line.append("  ·  ");
-        line.append(part);
+    private static final class StatReading {
+        final int cpu;
+        final int ram;
+
+        StatReading(int cpu, int ram) {
+            this.cpu = cpu;
+            this.ram = ram;
+        }
     }
 
-    private String readStatsLine() {
+    private int lastCpu = -1;
+
+    private StatReading readStats() {
         int cpu = cpuPercent();
-        // cpu < 0 on the first call after a resume (needs two samples to compute a delta).
-        // The 200 ms wait that used to force a second sample here landed in the system draw-burst,
-        // producing a falsely high figure (77–99 %) on an idle device (#4545). The line already
-        // omits CPU when cpu < 0, so the first tick shows memory and storage only; CPU appears
-        // correctly from the second poll after a full STATS_MS window.
-        //
-        // Android 8 and later hide /proc/stat from apps on many TVs: then the line leaves CPU out rather than
-        // showing a dash that never fills in.
-        StringBuilder line = new StringBuilder();
-        if (cpu >= 0) line.append(getString(R.string.stats_cpu, cpu));
         long[] mem = memUsedOfTotalMb();
-        if (mem != null) appendStat(line, getString(R.string.stats_memory, mem[0], mem[1]));
-        String free = formatGb(getResources(), Environment.getDataDirectory().getFreeSpace());
-        if (!free.isEmpty()) appendStat(line, getString(R.string.stats_storage, free));
-        return StatsText.forLocale(line.toString(), getResources().getConfiguration().getLocales().get(0));
+        int ram = mem == null || mem[1] <= 0 ? -1 : (int) Math.round(100d * (mem[1] - mem[0]) / mem[1]);
+        return new StatReading(cpu, ram);
+    }
+
+    private void showStatsReading(StatReading reading) {
+        if (reading.cpu >= 0) lastCpu = reading.cpu;
+        android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
+        appendStatIcon(line, R.drawable.simple_chip, R.string.simple_cpu, lastCpu >= 0 ? lastCpu + "%" : "—");
+        appendStatIcon(line, R.drawable.simple_ram, R.string.simple_ram, reading.ram >= 0 ? reading.ram + "%" : "—");
+        stats.setText(line);
+    }
+
+    private void appendStatIcon(android.text.SpannableStringBuilder line, int resource, int label, String value) {
+        if (line.length() > 0) line.append("    ");
+        int start = line.length();
+        line.append(getText(label));
+        Drawable icon = getDrawable(resource);
+        int size = Math.round(17 * density);
+        icon.setBounds(0, 0, size, size);
+        line.setSpan(new android.text.style.ImageSpan(icon, android.text.style.DynamicDrawableSpan.ALIGN_BOTTOM),
+                start, line.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        line.append(" ").append(value);
     }
 
     // -1: need another sample. -2: this source cannot be read (Android 9 hides /proc/stat from apps).
@@ -3902,6 +4005,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // Some firmware has no App info page at all; a row that only toasts "can't open" helps nobody.
         Intent info = SystemSettings.appInfo(this, pkg);
         if (info != null) addSettingsMenuRow(rows, popup, R.string.library_app_info, () -> open(info));
+        Intent uninstall = uninstallIntent(pkg);
+        if (uninstall != null) addSettingsMenuRow(rows, popup, R.string.simple_uninstall, () -> open(uninstall));
         panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         popup.setWidth(Math.max((int) (200 * density), panel.getMeasuredWidth()));
         // Dock tiles sit near the bottom of the screen: open the menu above the tile when it would not fit below.
@@ -3920,6 +4025,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
         }
         rows.getChildAt(0).requestFocus();
+    }
+
+    private Intent uninstallIntent(String pkg) {
+        PackageManager packages = getPackageManager();
+        ResolveInfo home = packages.resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                PackageManager.MATCH_DEFAULT_ONLY);
+        if (home != null && home.activityInfo != null && pkg.equals(home.activityInfo.packageName)) return null;
+        try {
+            int flags = packages.getApplicationInfo(pkg, 0).flags;
+            if ((flags & (ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0) return null;
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
+        Intent request = new Intent(Intent.ACTION_DELETE, Uri.fromParts("package", pkg, null));
+        return request.resolveActivity(packages) != null ? request : null;
     }
 
     private void addSettingsMenuRow(LinearLayout rows, PopupWindow popup, int title, Runnable action) {
