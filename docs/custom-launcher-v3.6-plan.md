@@ -60,3 +60,11 @@ Thứ tự ưu tiên 3.6 là mặc định XML → theme → lựa chọn trên 
 2. **G2 — Dữ liệu, package và signing.** Duyệt đường nâng cấp hoặc cài song song, chủ sở hữu khóa, báo cáo ánh xạ và preview F08, cách khôi phục HOME và app data. Kiểm thử fixture cũ, dữ liệu lỗi và retry trước khi dùng backup thật.
 3. **G3 — Thiết bị thử và tính năng tùy chọn.** Duyệt môi trường Android thử, profile F10, nguồn/vị trí weather, số liệu nhiệt độ, và cách phát hành/cập nhật F09. Đo F11, thử reboot, HOME, mở ứng dụng, thiết lập và rollback. Việc thử trên thiết bị cần được duyệt riêng.
 4. **G4 — Phát hành và cài thực tế.** Chỉ sau khi nghiệm thu các gate trước. Duyệt APK mới, fingerprint, SHA-256, kết quả thử và rollback. Xin duyệt riêng cho GitHub Release và thiết bị đích.
+
+## Phạm vi giao diện đã duyệt
+
+- Dựa trên bố cục CleanYourTV đang dùng. Góc trên trái có đồng hồ và ngày dương nổi bật, tiếp đến là âm lịch rồi một hàng biểu tượng và số liệu CPU, tỷ lệ RAM khả dụng và nhiệt độ. Bật tắt riêng từng mục. Chỉ hiện nhiệt độ khi có nguồn đo phù hợp.
+- Góc trên phải có ba biểu tượng, từ trái sang phải là Khởi động lại, Cài đặt CleanYourTV, Cài đặt Mi Box. Khởi động lại có xác nhận với focus ở Hủy. Kiểm tra khả năng mở hộp khởi động lại hoặc menu nguồn của firmware. Các biểu tượng có nhãn trợ năng.
+- Giữ cách quản lý app bằng menu giữ OK và App library của CleanYourTV. Cài đặt bố cục chỉ thêm số app tối đa hiển thị trên Home (có Tất cả) và số ô mỗi hàng. Áp dụng giới hạn theo thứ tự hiện có, giữ các app còn lại trong thư viện. Banner 16:9 có giới hạn kích thước để ít cột không làm ô quá lớn.
+- Hình nền có thể đổi ngay hoặc luân phiên. Giữ nền có sẵn, cho chọn bộ ảnh qua Google Photos và tùy chọn dùng chung với màn hình chờ CleanYourTV. Không có mục tải ảnh từ thiết bị. Google Photos, quyền lưu ảnh và đường dùng chung màn hình chờ cần thử riêng. Giữ Ambient Mode hiện tại trên Mi Box cho đến khi người dùng chủ động đổi.
+- Ưu tiên tái dùng giao diện, trình đọc theme và cơ chế hình nền sẵn có. Chỉ lấy thống kê khi Home đang hiện và mục tương ứng bật. Google Photos là tùy chọn, tách khỏi luồng mở Home. Giữ hiệu ứng nhẹ và đo độ trễ remote, PSS và CPU idle qua F11.
