@@ -10,6 +10,14 @@ Trên MiTV-AFMU0, bật trợ năng **Màn hình chính** của CleanYourTV 3.6.
 
 Ánh xạ mặc định gồm YouTube → YouTube, Prime Video → Apple TV, Apps → Thư viện ứng dụng, Xiaomi TV+ → Phim4K và Mic → Tìm kiếm trong app đang dùng. Tìm kiếm cần firmware chuyển phím Mic cho trợ năng và ứng dụng có điểm mở tìm kiếm công khai. Nếu ứng dụng thiếu điểm mở đó, launcher hiện thông báo ngắn. Chọn **Trả về Giọng nói** trên hàng Mic để giao nút lại cho hệ thống. Các phím điều hướng và âm lượng vẫn dùng hành vi hệ thống. Lựa chọn mới có hiệu lực ngay và được lưu trong dữ liệu của launcher. Sau khi cài mới, bảng dùng lại ánh xạ mặc định. [Sơ đồ phím theo thiết bị](../examples/xiaomi-mitv-afmu0/README.md#remote-buttons)
 
+## Nghiệm thu Mi Box 4K
+
+Ngày 06/12/2026, người dùng nghiệm thu CleanYourTV 3.6 custom trên MiTV-AFMU0. Bản 3.6 là Home mặc định, bản 2.6 đã được gỡ và trợ năng 3.6 đã bật. Người dùng xác nhận YouTube, Prime Video → Apple TV, Apps → Thư viện ứng dụng và Xiaomi TV+ → Phim4K đều hoạt động trên remote thật.
+
+Ngoại lệ đã chấp nhận: trên Mi Box này, nút Mic vẫn mở Trợ lý giọng nói khi được gán Tìm kiếm. Người dùng có thể chọn một phím khác trong bảng gán nút để thử chức năng tìm kiếm trên ứng dụng hỗ trợ.
+
+Profile đã được đối chiếu trên box với đủ 27 gói tắt và 5 giới hạn chạy nền. Mã nguồn của bản đã nghiệm thu ở commit `0e53454a`.
+
 ## Build trên Windows
 
 Chuẩn bị JDK 17, Android SDK 34 và Platform Tools. Từ thư mục gốc của repo:
