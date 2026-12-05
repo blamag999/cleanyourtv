@@ -1,5 +1,14 @@
 # Kế hoạch tùy chỉnh CleanYourTV 3.6
 
+## Phạm vi triển khai đã chốt
+
+Dùng CleanYourTV 3.6 làm baseline. Đợt tùy chỉnh đầu gồm hai thay đổi:
+
+1. Thanh nhanh có ba nút chỉ dùng biểu tượng, từ trái sang phải là Khởi động lại, Cài đặt CleanYourTV và Cài đặt Mi Box. Dùng lại các lối vào cài đặt sẵn có. Khởi động lại cần xác nhận với focus mặc định ở Hủy. Khả năng gọi hộp khởi động lại hay Menu nguồn phụ thuộc firmware.
+2. Thêm Google Photos làm nguồn hình nền tùy chọn. Người dùng chọn bộ ảnh, có thể đổi ảnh ngay hoặc xoay theo chu kỳ. Xác minh quyền truy cập và điều kiện sử dụng ảnh lâu dài trước khi triển khai. Tùy chọn dùng chung bộ ảnh chỉ áp dụng cho màn hình chờ CleanYourTV nếu có thể tái dùng cơ chế hình nền sẵn có. Ambient Mode hiện tại vẫn do Mi Box quản lý.
+
+Giữ bố cục, menu ứng dụng, thống kê và các tùy chọn của 3.6. Các ý tưởng giao diện bổ sung, thời tiết, cảm biến nhiệt độ, updater và các tính năng trong bảng F01–F11 là tham chiếu cho đợt sau. Quyết định phạm vi này áp dụng khi lập kế hoạch triển khai và nghiệm thu. Gate 2 về migration, ký APK và khôi phục HOME vẫn cần thực hiện trước khi thử nâng cấp.
+
 ## Baseline và bằng chứng
 
 Baseline trên fork là commit [4f357655](https://github.com/blamag999/cleanyourtv/commit/4f3576552871be4485e3e093220687adbc576028). Đợt này chỉ lập kế hoạch trên `custom/launcher-v3.6`. Mọi lần cài, chuyển HOME, debloat và phát hành đều nằm ngoài đợt này.
