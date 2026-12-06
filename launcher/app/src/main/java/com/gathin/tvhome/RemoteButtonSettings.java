@@ -31,7 +31,9 @@ final class RemoteButtonSettings {
         MIC(R.string.remote_button_mic, KeyEvent.KEYCODE_ASSIST, 582, "search"),
         ONN_YOUTUBE(R.string.remote_button_youtube, KeyEvent.KEYCODE_BUTTON_3, -1, "com.google.android.youtube.tv"),
         ONN_PROFILE(R.string.remote_button_profile, KeyEvent.keyCodeFromString("KEYCODE_PROFILE_SWITCH"), -1, "library"),
-        ONN_MACRO(R.string.remote_button_macro, KeyEvent.keyCodeFromString("KEYCODE_MACRO_1"), -1, SYSTEM),
+        ONN_TV(R.string.remote_button_tv_guide, KeyEvent.KEYCODE_GUIDE, -1, SYSTEM),
+        ONN_DISNEY(R.string.remote_button_disney, KeyEvent.KEYCODE_BUTTON_9, -1, SYSTEM),
+        ONN_PARAMOUNT(R.string.remote_button_paramount, KeyEvent.KEYCODE_BUTTON_10, -1, SYSTEM),
         ONN_SETTINGS(R.string.settings, KeyEvent.KEYCODE_NOTIFICATION, -1, "settings");
 
         final int title;
@@ -52,7 +54,9 @@ final class RemoteButtonSettings {
     }
 
     private static final Button[] MI_BOX_BUTTONS = {Button.YOUTUBE, Button.PRIME, Button.APPS, Button.XIAOMI, Button.MIC};
-    private static final Button[] ONN_BUTTONS = {Button.ONN_YOUTUBE, Button.ONN_PROFILE, Button.ONN_MACRO, Button.ONN_SETTINGS};
+    private static final Button[] ONN_BUTTONS = {Button.ONN_PROFILE, Button.ONN_TV, Button.ONN_DISNEY,
+            Button.ONN_PARAMOUNT, Button.ONN_YOUTUBE, Button.ONN_SETTINGS};
+    private static final int MACRO_1 = KeyEvent.keyCodeFromString("KEYCODE_MACRO_1");
     private static final Button[] BUTTONS = deviceButtons();
 
     private RemoteButtonSettings() {}
@@ -81,6 +85,7 @@ final class RemoteButtonSettings {
                 break;
             }
             if ((button.code != KeyEvent.KEYCODE_UNKNOWN && event.getKeyCode() == button.code)
+                    || (button == Button.ONN_TV && MACRO_1 != KeyEvent.KEYCODE_UNKNOWN && event.getKeyCode() == MACRO_1)
                     || (button == Button.MIC && event.getKeyCode() == KeyEvent.KEYCODE_VOICE_ASSIST)) match = button;
         }
         if (match == null || !context.getSystemService(UserManager.class).isUserUnlocked()) return null;

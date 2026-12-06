@@ -20,7 +20,9 @@ Profile đã được đối chiếu trên box với đủ 27 gói tắt và 5 g
 
 ## Thử trên onn. 4K Streaming Box (YOC)
 
-Trên onn. 4K, giữ OK trên biểu tượng Cài đặt hệ thống để mở bảng gán phím. Mặc định YouTube mở YouTube, Hồ sơ mở Thư viện ứng dụng, Cài đặt mở trang cài đặt, còn Macro 1 giữ mặc định hệ thống. Cần thử các nút bằng remote thật với trợ năng CleanYourTV bật. Thử cả thao tác giữ âm lượng trước khi chuyển khỏi TV Quick Actions.
+Trong ba mẫu ngắn trên cùng box khi từng launcher lần lượt làm Home, PSS trung vị là khoảng 130 MiB cho Projectivy và 41 MiB cho CleanYourTV. RAM khả dụng của cả hệ thống không tăng trong lượt đo. Trong thử nghiệm này, cả hai launcher vẫn được cài và các trợ năng hiện có còn chạy. Đã trả Home về Projectivy sau thử nghiệm. Netflix mở được sau khi giới hạn chạy nền, còn phát video cần kiểm tra trên TV.
+
+Trên onn. 4K, giữ OK trên biểu tượng Cài đặt hệ thống để mở bảng gán phím. Bảng có Hồ sơ, Lịch truyền hình, Disney+, Paramount+, YouTube và Cài đặt. Hồ sơ mở Thư viện ứng dụng, YouTube mở YouTube và Cài đặt mở trang cài đặt. Lịch truyền hình, Disney+ và Paramount+ giữ mặc định hệ thống cho đến khi được gán. Cần thử các nút bằng remote thật với trợ năng CleanYourTV bật. Thử cả thao tác giữ âm lượng trước khi chuyển khỏi TV Quick Actions.
 
 [Profile thử onn. 4K](../tools/profiles/onn-yoc-api34.json) lưu hai thay đổi đã áp dụng trên thiết bị: tắt Setup Wizard và giới hạn Netflix chạy nền. Trợ năng CleanYourTV chưa được bật mặc định trong profile này. Script cài lại đổi mặc định Home khi chạy với APK, nên chỉ dùng lệnh cài sau khi đã chọn CleanYourTV làm launcher. Dùng `-VerifyOnly` để đối chiếu trong thời gian thử.
 
