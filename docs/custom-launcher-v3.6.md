@@ -18,13 +18,23 @@ Ngoại lệ đã chấp nhận: trên Mi Box này, nút Mic vẫn mở Trợ l�
 
 Profile đã được đối chiếu trên box với đủ 27 gói tắt và 5 giới hạn chạy nền. Mã nguồn của bản đã nghiệm thu ở commit `0e53454a`.
 
-## Thử trên onn. 4K Streaming Box (YOC)
+## Cài mới onn. 4K Streaming Box (YOC)
 
 Trong ba mẫu ngắn trên cùng box khi từng launcher lần lượt làm Home, PSS trung vị là khoảng 130 MiB cho Projectivy và 41 MiB cho CleanYourTV. RAM khả dụng của cả hệ thống không tăng trong lượt đo. Trong thử nghiệm này, cả hai launcher vẫn được cài và các trợ năng hiện có còn chạy. Đã trả Home về Projectivy sau thử nghiệm. Netflix mở được sau khi giới hạn chạy nền, còn phát video cần kiểm tra trên TV.
 
 Trên onn. 4K, giữ OK trên biểu tượng Cài đặt hệ thống để mở bảng gán phím. Bảng có Hồ sơ, Lịch truyền hình, Disney+, Paramount+, YouTube và Cài đặt. Hồ sơ mở Thư viện ứng dụng, YouTube mở YouTube và Cài đặt mở trang cài đặt. Lịch truyền hình, Disney+ và Paramount+ giữ mặc định hệ thống cho đến khi được gán. Cần thử các nút bằng remote thật với trợ năng CleanYourTV bật. Thử cả thao tác giữ âm lượng trước khi chuyển khỏi TV Quick Actions.
 
-[Profile thử onn. 4K](../tools/profiles/onn-yoc-api34.json) lưu hai thay đổi đã áp dụng trên thiết bị: tắt Setup Wizard và giới hạn Netflix chạy nền. Trợ năng CleanYourTV chưa được bật mặc định trong profile này. Script cài lại đổi mặc định Home khi chạy với APK, nên chỉ dùng lệnh cài sau khi đã chọn CleanYourTV làm launcher. Dùng `-VerifyOnly` để đối chiếu trong thời gian thử.
+[Profile onn. 4K](../tools/profiles/onn-yoc-api34.json) áp dụng 12 mục đã đối chiếu trên thiết bị, giới hạn Netflix chạy nền, bật trợ năng CleanYourTV và đặt launcher làm Home. Profile ưu tiên các mục đã có trong danh sách CleanYourTV hoặc đã được xác minh thuộc giao diện cũ, nhạc và màn hình chờ. Cấu hình gói khác có từ trước, dữ liệu ứng dụng và các lựa chọn remote cá nhân nằm ngoài phạm vi cài mới. Projectivy và TV Quick Actions đã được gỡ khi nghiệm thu thiết bị. Script cài mới không tự gỡ ứng dụng.
+
+Sau khi hoàn tất thiết lập Android và kết nối ADB, chạy từ thư mục repo:
+
+```powershell
+.\tools\setup-onn-yoc.ps1
+```
+
+Script tự build APK với JDK 17 và Android SDK 34. Dùng `-ApkPath` nếu đã có APK tương thích, `-Serial` nếu có nhiều thiết bị online và `-VerifyOnly` để kiểm tra hiện trạng. Nếu Wi-Fi còn thuộc Setup Wizard, script dừng trước khi tắt nó. Kết nối lại Wi-Fi từ Cài đặt Android rồi chạy lại.
+
+Kiểm tra sau khi gỡ hai app cũ ghi nhận khoảng 936 MiB RAM khả dụng, CPU toàn box khoảng 11% khi ở Home. Netflix vẫn có thể mở dịch vụ đề xuất sau reboot dù đã giới hạn chạy nền. Thử tắt receiver của Netflix cần kiểm tra riêng qua reboot và phát video trước khi thêm vào profile.
 
 ## Build trên Windows
 

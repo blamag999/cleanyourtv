@@ -2,9 +2,20 @@
   "device": "YOC",
   "model": "onn. 4K Streaming Box",
   "sdk": 34,
-  "enableHomeKeyHelper": false,
+  "enableHomeKeyHelper": true,
   "disabledPackages": [
-    "com.google.android.tungsten.setupwraith"
+    "com.android.adservices.api",
+    "com.android.federatedcompute.services",
+    "com.android.ondevicepersonalization.services",
+    "com.android.printspooler",
+    "com.android.tv.feedbackconsent",
+    "com.google.android.apps.tv.dreamx",
+    "com.google.android.apps.tv.launcherx",
+    "com.google.android.feedback",
+    "com.google.android.marvin.talkback",
+    "com.google.android.play.games",
+    "com.google.android.tungsten.setupwraith",
+    "com.google.android.youtube.tvmusic"
   ],
   "restrictedBackgroundPackages": [
     "com.netflix.ninja"

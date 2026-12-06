@@ -68,6 +68,21 @@ function Background-IsRestricted {
     $state = Invoke-Box @('shell','cmd','appops','get','--user','0',$Name,'RUN_ANY_IN_BACKGROUND')
     [bool]($state -match 'RUN_ANY_IN_BACKGROUND:\s+ignore\b')
 }
+$setupWizard = 'com.google.android.tungsten.setupwraith'
+function Assert-SetupWizardDoesNotOwnWifi {
+    try { $wifi = (Invoke-Box @('shell','dumpsys','wifi')) -join [Environment]::NewLine }
+    catch { $wifi = '' }
+    if ($wifi -notmatch 'cname=' -or $wifi -match 'cname=[^ ]*setupwraith') {
+        throw 'Setup Wizard was left enabled. Rejoin Wi-Fi manually in Settings, then run the script again.'
+    }
+}
+function Read-Foreground {
+    Invoke-Box @('shell','dumpsys','activity','activities') | Where-Object { $_ -match 'topResumedActivity|mResumedActivity' }
+}
+function Home-HelperIsRunning {
+    $services = Invoke-Box @('shell','dumpsys','activity','services',$homeHelper)
+    [bool]($services -match ('ServiceRecord.*' + [regex]::Escape($homeHelper)))
+}
 $installed = @(Read-Packages)
 $disabledBefore = @(Read-Packages -Disabled)
 $knownInstalled = @($disabledProfile | Where-Object { $_ -in $installed })
@@ -81,26 +96,46 @@ if ($VerifyOnly) {
     if ($profile.enableHomeKeyHelper -eq $true) {
         $configured = (Invoke-Box @('shell','settings','get','secure','enabled_accessibility_services')) -join ''
         "CleanYourTV remote helper enabled: $(($configured -split ':') -contains $homeHelper)."
+        "CleanYourTV remote helper running: $(Home-HelperIsRunning)."
     }
     return
 }
 if (!$ApkPath) { throw '-ApkPath is required unless -VerifyOnly is used.' }
+$wizardPending = $setupWizard -in $knownInstalled -and $setupWizard -notin $disabledBefore
+if ($wizardPending) { Assert-SetupWizardDoesNotOwnWifi }
 $apk = (Resolve-Path -LiteralPath $ApkPath).Path
 $result = Invoke-Box @('install','-r','--user','0',$apk)
 if (!($result -match '^Success\s*$')) { throw 'APK installation did not confirm success.' }
 $launch = Invoke-Box @('shell','am','start','-W','-n',$launcher)
 if (!($launch -match 'Status:\s+ok')) { throw 'The launcher did not start. HOME was not changed.' }
+$wizardChanged = $false
+$wizardRestore = 'default-state'
 try {
     Invoke-Box @('shell','cmd','package','set-home-activity','--user','0',$launcher) | Out-Host
+    if ($wizardPending -and ((Read-Home) -split '/')[0] -eq $setupWizard) {
+        if (!((Read-Foreground) -match 'com\.gathin\.tvhome\.preview/')) {
+            throw 'CleanYourTV must be visible before disabling the Setup Wizard.'
+        }
+        $wizardState = (Invoke-Box @('shell','dumpsys','package',$setupWizard)) -join [Environment]::NewLine
+        if ($wizardState -notmatch '(?m)^\s*User 0:.*\benabled=([01])\b') { throw 'Setup Wizard state could not be backed up.' }
+        if ($Matches[1] -eq '1') { $wizardRestore = 'enable' }
+        Invoke-Box @('shell','pm','disable-user','--user','0',$setupWizard) | Out-Host
+        $wizardChanged = $true
+        Invoke-Box @('shell','cmd','package','set-home-activity','--user','0',$launcher) | Out-Host
+    }
     if (((Read-Home) -split '/')[0] -ne $launcherPackage) { throw 'Android did not select the new HOME.' }
     Invoke-Box @('shell','input','keyevent','KEYCODE_HOME') | Out-Null
     Start-Sleep -Milliseconds 750
-    $foreground = Invoke-Box @('shell','dumpsys','activity','activities') |
-        Where-Object { $_ -match 'topResumedActivity|mResumedActivity' }
+    $foreground = Read-Foreground
     if (!($foreground -match 'com\.gathin\.tvhome\.preview/')) { throw 'HOME did not open the new launcher.' }
 } catch {
+    if ($wizardChanged) { Invoke-Box @('shell','pm',$wizardRestore,'--user','0',$setupWizard) | Out-Host }
     if ($previousHome -and ($previousHome -split '/')[0] -ne $launcherPackage) {
-        Invoke-Box @('shell','cmd','package','set-home-activity','--user','0',$previousHome) | Out-Host
+        if (($previousHome -split '/')[0] -eq $setupWizard) {
+            Invoke-Box @('shell','cmd','role','remove-role-holder','--user','0','android.app.role.HOME',$launcherPackage) | Out-Null
+        } else {
+            Invoke-Box @('shell','cmd','package','set-home-activity','--user','0',$previousHome) | Out-Host
+        }
         if (((Read-Home) -split '/')[0] -ne ($previousHome -split '/')[0]) {
             throw "Could not restore previous HOME: $previousHome"
         }
@@ -110,14 +145,10 @@ try {
 
 $errors = [Collections.Generic.List[string]]::new()
 foreach ($name in $knownInstalled) {
-    if ($name -in $disabledBefore) { continue }
+    if ($name -in $disabledBefore -or ($name -eq $setupWizard -and $wizardChanged)) { continue }
     if ($name -eq 'com.google.android.tungsten.setupwraith') {
-        try { $wifi = (Invoke-Box @('shell','dumpsys','wifi')) -join [Environment]::NewLine }
-        catch { $wifi = '' }
-        if ($wifi -notmatch 'cname=' -or $wifi -match 'cname=[^ ]*setupwraith') {
-            $errors.Add('Setup Wizard was left enabled because Wi-Fi ownership could not safely be ruled out.')
-            continue
-        }
+        try { Assert-SetupWizardDoesNotOwnWifi }
+        catch { $errors.Add($_.Exception.Message); continue }
     }
     try { Invoke-Box @('shell','pm','disable-user','--user','0',$name) | Out-Host }
     catch { $errors.Add("Disable failed: $name") }
@@ -145,6 +176,14 @@ if ($profile.enableHomeKeyHelper -eq $true -and !$errors.Count) {
     Invoke-Box @('shell','settings','put','secure','accessibility_enabled','1') | Out-Null
     $verified = (Invoke-Box @('shell','settings','get','secure','enabled_accessibility_services')) -join ''
     if (($verified -split ':') -notcontains $homeHelper) { $errors.Add('CleanYourTV remote helper was not enabled.') }
+    else {
+        $running = $false
+        for ($attempt = 0; $attempt -lt 5 -and !$running; $attempt++) {
+            $running = Home-HelperIsRunning
+            if (!$running) { Start-Sleep -Milliseconds 750 }
+        }
+        if (!$running) { $errors.Add('CleanYourTV remote helper did not start.') }
+    }
 }
 if ($errors.Count) { throw ($errors -join [Environment]::NewLine) }
 "Verified HOME: $(Read-Home)."
