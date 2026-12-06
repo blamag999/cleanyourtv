@@ -16,18 +16,23 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Shortcuts for the four app buttons on the Xiaomi TV Box S remote. */
+/** Editable shortcuts for the supported Mi Box and onn. remotes. */
 final class RemoteButtonSettings {
     private static final String SETTINGS = "remote_button_settings";
     private static final String UNASSIGNED = "ignore";
     static final String VOICE = "voice";
+    static final String SYSTEM = "system";
 
     private enum Button {
         YOUTUBE(R.string.remote_button_youtube, KeyEvent.KEYCODE_BUTTON_3, 425, "com.google.android.youtube.tv"),
         PRIME(R.string.remote_button_prime, KeyEvent.KEYCODE_BUTTON_7, 207, "com.apple.atve.androidtv.appletv"),
         APPS(R.string.remote_button_apps, KeyEvent.KEYCODE_ALL_APPS, 216, "library"),
         XIAOMI(R.string.remote_button_xiaomi, KeyEvent.KEYCODE_BUTTON_5, 150, "com.oxootv.spagreen"),
-        MIC(R.string.remote_button_mic, KeyEvent.KEYCODE_ASSIST, 582, "search");
+        MIC(R.string.remote_button_mic, KeyEvent.KEYCODE_ASSIST, 582, "search"),
+        ONN_YOUTUBE(R.string.remote_button_youtube, KeyEvent.KEYCODE_BUTTON_3, -1, "com.google.android.youtube.tv"),
+        ONN_PROFILE(R.string.remote_button_profile, KeyEvent.keyCodeFromString("KEYCODE_PROFILE_SWITCH"), -1, "library"),
+        ONN_MACRO(R.string.remote_button_macro, KeyEvent.keyCodeFromString("KEYCODE_MACRO_1"), -1, SYSTEM),
+        ONN_SETTINGS(R.string.settings, KeyEvent.KEYCODE_NOTIFICATION, -1, "settings");
 
         final int title;
         final int code;
@@ -46,24 +51,36 @@ final class RemoteButtonSettings {
         }
     }
 
-    private static final Button[] BUTTONS = Button.values();
+    private static final Button[] MI_BOX_BUTTONS = {Button.YOUTUBE, Button.PRIME, Button.APPS, Button.XIAOMI, Button.MIC};
+    private static final Button[] ONN_BUTTONS = {Button.ONN_YOUTUBE, Button.ONN_PROFILE, Button.ONN_MACRO, Button.ONN_SETTINGS};
+    private static final Button[] BUTTONS = deviceButtons();
 
     private RemoteButtonSettings() {}
 
     static boolean supported() {
-        return "twilight".equalsIgnoreCase(Build.DEVICE)
-                && "MiTV-AFMU0".equalsIgnoreCase(Build.MODEL.replace('_', '-'));
+        return BUTTONS.length != 0;
+    }
+
+    private static Button[] deviceButtons() {
+        if ("YOC".equalsIgnoreCase(Build.DEVICE) && "onn_4k_gtv".equalsIgnoreCase(Build.PRODUCT)) {
+            return ONN_BUTTONS;
+        }
+        if ("twilight".equalsIgnoreCase(Build.DEVICE)
+                && "MiTV-AFMU0".equalsIgnoreCase(Build.MODEL.replace('_', '-'))) {
+            return MI_BOX_BUTTONS;
+        }
+        return new Button[0];
     }
 
     static String target(Context context, KeyEvent event) {
         if (!supported()) return null;
         Button match = null;
         for (Button button : BUTTONS) {
-            if (event.getScanCode() == button.scan) {
+            if (button.scan >= 0 && event.getScanCode() == button.scan) {
                 match = button;
                 break;
             }
-            if (event.getKeyCode() == button.code
+            if ((button.code != KeyEvent.KEYCODE_UNKNOWN && event.getKeyCode() == button.code)
                     || (button == Button.MIC && event.getKeyCode() == KeyEvent.KEYCODE_VOICE_ASSIST)) match = button;
         }
         if (match == null || !context.getSystemService(UserManager.class).isUserUnlocked()) return null;
@@ -113,6 +130,7 @@ final class RemoteButtonSettings {
 
     private static Map<String, CharSequence> destinations(Context context) {
         Map<String, CharSequence> targets = new LinkedHashMap<>();
+        targets.put(SYSTEM, context.getText(R.string.remote_button_system));
         targets.put(UNASSIGNED, context.getText(R.string.remote_button_unassigned));
         targets.put("search", context.getText(R.string.remote_button_search));
         targets.put("library", context.getText(R.string.app_library));

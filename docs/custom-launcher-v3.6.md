@@ -18,6 +18,12 @@ Ngoại lệ đã chấp nhận: trên Mi Box này, nút Mic vẫn mở Trợ l�
 
 Profile đã được đối chiếu trên box với đủ 27 gói tắt và 5 giới hạn chạy nền. Mã nguồn của bản đã nghiệm thu ở commit `0e53454a`.
 
+## Thử trên onn. 4K Streaming Box (YOC)
+
+Trên onn. 4K, giữ OK trên biểu tượng Cài đặt hệ thống để mở bảng gán phím. Mặc định YouTube mở YouTube, Hồ sơ mở Thư viện ứng dụng, Cài đặt mở trang cài đặt, còn Macro 1 giữ mặc định hệ thống. Cần thử các nút bằng remote thật với trợ năng CleanYourTV bật. Thử cả thao tác giữ âm lượng trước khi chuyển khỏi TV Quick Actions.
+
+[Profile thử onn. 4K](../tools/profiles/onn-yoc-api34.json) lưu hai thay đổi đã áp dụng trên thiết bị: tắt Setup Wizard và giới hạn Netflix chạy nền. Trợ năng CleanYourTV chưa được bật mặc định trong profile này. Script cài lại đổi mặc định Home khi chạy với APK, nên chỉ dùng lệnh cài sau khi đã chọn CleanYourTV làm launcher. Dùng `-VerifyOnly` để đối chiếu trong thời gian thử.
+
 ## Build trên Windows
 
 Chuẩn bị JDK 17, Android SDK 34 và Platform Tools. Từ thư mục gốc của repo:

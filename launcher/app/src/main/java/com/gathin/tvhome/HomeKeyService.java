@@ -288,7 +288,7 @@ public class HomeKeyService extends AccessibilityService {
         }
         if (consumeVolumeKeys && VolumeKeys.handle(this, event)) return true;
         String customTarget = RemoteButtonSettings.target(this, event);
-        if (RemoteButtonSettings.VOICE.equals(customTarget)) return false;
+        if (RemoteButtonSettings.VOICE.equals(customTarget) || RemoteButtonSettings.SYSTEM.equals(customTarget)) return false;
         if (customTarget != null && RemoteKeys.handle(this, event, customTarget, null)) return true;
         // A scancode entry is more specific than any keycode, so it goes first.
         if (RemoteKeys.handle(this, event, inFront(appScancodes, frontAppScancodes, event.getScanCode()),

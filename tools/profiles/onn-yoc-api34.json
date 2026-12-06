@@ -1,0 +1,12 @@
+{
+  "device": "YOC",
+  "model": "onn. 4K Streaming Box",
+  "sdk": 34,
+  "enableHomeKeyHelper": false,
+  "disabledPackages": [
+    "com.google.android.tungsten.setupwraith"
+  ],
+  "restrictedBackgroundPackages": [
+    "com.netflix.ninja"
+  ]
+}
