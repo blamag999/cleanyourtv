@@ -207,4 +207,12 @@
     <string name="cleanyourtv_settings">CleanYourTV settings</string>
     <string name="developer_settings">Developer options</string>
     <string name="developer_settings_unavailable">Developer options are not enabled on this device.</string>
+    <string name="settings_more">More settings…</string>
+    <string name="settings_section_display">Display</string>
+    <string name="settings_section_system">System</string>
+    <string name="clock_format_label">Clock format</string>
+    <string name="show_stats_label">CPU &amp; RAM monitor</string>
+    <string name="lunar_date_label">Lunar calendar</string>
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
 </resources>

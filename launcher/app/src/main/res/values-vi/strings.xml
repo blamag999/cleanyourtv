@@ -175,4 +175,12 @@
     <string name="cleanyourtv_settings">Cài đặt CleanYourTV</string>
     <string name="developer_settings">Tùy chọn nhà phát triển</string>
     <string name="developer_settings_unavailable">Chưa bật Tùy chọn nhà phát triển trên thiết bị này.</string>
+    <string name="settings_more">Cài đặt thêm…</string>
+    <string name="settings_section_display">Hiển thị</string>
+    <string name="settings_section_system">Hệ thống</string>
+    <string name="clock_format_label">Định dạng đồng hồ</string>
+    <string name="show_stats_label">Thông số CPU · RAM</string>
+    <string name="lunar_date_label">Lịch âm</string>
+    <string name="state_on">Bật</string>
+    <string name="state_off">Tắt</string>
 </resources>

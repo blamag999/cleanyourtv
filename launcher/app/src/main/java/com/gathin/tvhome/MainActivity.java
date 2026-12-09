@@ -630,9 +630,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             showStatsReading(new StatReading(-1, -1));
         }
         OtaUpdater.cleanupCachedApk(this);
-        handler.postDelayed(() -> {
-            if (!isDestroyed()) OtaUpdater.checkSilentlyIfDue(this);
-        }, 4000L);
         inputsConnectedOnly = cfg.inputsConnectedOnly;
         inputsCecStateOnly = cfg.inputsCecStateOnly;
         shamsi = cfg.shamsiDate;
@@ -2400,32 +2397,37 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void showCustomSettingsMenu(View opener) {
-        List<CharSequence> labels = new ArrayList<>();
-        List<Runnable> actions = new ArrayList<>();
-        labels.add(getText(R.string.wallpaper_label));
-        actions.add(() -> showScenePicker(opener));
+        if (openPopup != null) return;
+        View anchor = opener != null ? opener : findViewById(R.id.btnSettings);
+        View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
+        LinearLayout rows = panel.findViewById(R.id.rows);
+        PopupWindow popup = glassPopup(panel, (int) (260 * density));
+
+        addInputRow(rows, popup, R.drawable.simple_wallpaper, getString(R.string.wallpaper_label), -1,
+                () -> root.post(() -> showScenePicker(anchor)));
+
         if (OtaUpdater.isEnabled(this)) {
             String ver = OtaUpdater.currentVersionName(this);
-            String avail = OtaUpdater.cachedAvailableTag(this);
-            labels.add(avail != null
-                    ? getString(R.string.ota_menu_row_available, avail, ver)
-                    : getString(R.string.ota_menu_row, ver));
-            actions.add(() -> OtaUpdater.checkInteractive(this));
+            addInputRow(rows, popup, R.drawable.simple_restart, getString(R.string.ota_menu_row, ver), -1,
+                    () -> root.post(() -> OtaUpdater.checkInteractive(this)));
         }
+
+        addInputRow(rows, popup, R.drawable.ic_swap_vert, getString(R.string.reorder), -1,
+                this::toggleReorder);
+
         if (RemoteButtonSettings.supported()) {
-            labels.add(getText(R.string.remote_button_settings));
-            actions.add(() -> RemoteButtonSettings.show(this));
+            addInputRow(rows, popup, R.drawable.ic_input, getString(R.string.remote_button_settings), -1,
+                    () -> root.post(() -> RemoteButtonSettings.show(this)));
         }
-        labels.add(getText(R.string.reorder));
-        actions.add(this::toggleReorder);
-        labels.add(getText(R.string.launcher_settings));
-        actions.add(() -> startActivityForResult(
-                new Intent(this, LauncherSettingsActivity.class), LAUNCHER_SETTINGS_REQUEST));
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.cleanyourtv_settings)
-                .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> actions.get(which).run())
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+
+        addInputRow(rows, popup, R.drawable.simple_launcher_settings, getString(R.string.settings_more), -1,
+                () -> startActivityForResult(
+                        new Intent(this, LauncherSettingsActivity.class), LAUNCHER_SETTINGS_REQUEST));
+
+        panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        popup.setWidth(Math.max((int) (250 * density), Math.min(panel.getMeasuredWidth(), (int) (360 * density))));
+        dropIn(popup, panel, anchor, getResources().getBoolean(R.bool.rtl_menu_bar) ? Gravity.START : Gravity.END);
+        rows.getChildAt(0).requestFocus();
     }
 
     private TextView simpleTopAction(ViewGroup bar, int label, int icon, View.OnClickListener action) {
@@ -2496,19 +2498,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private void showScenePicker(View opener) {
         List<File> scenes = BundledScenes.list(this);
         if (scenes.isEmpty()) return;
-        java.util.Locale locale = getResources().getConfiguration().getLocales().get(0);
-        String[] names = new String[scenes.size()];
-        String[] vietnamese = {"Núi lúc chạng vạng", "Bờ biển vàng", "Hồ dưới trăng", "Cực quang",
-                "Đồi cát", "Trên tầng mây", "Hồ gương", "Đồi chè", "Ánh hồng trên núi", "Phố lên đèn",
-                "Khinh khí cầu lúc bình minh", "Mùa mưa", "Bờ biển và hải đăng", "Thung lũng mùa thu"};
+        String[] names = BundledScenes.displayNames(this, scenes);
         android.content.SharedPreferences prefs = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         String current = prefs.getString(Config.WALLPAPER_CHOICE_KEY, scenes.get(0).getName());
         int checked = 0;
         for (int i = 0; i < scenes.size(); i++) {
-            String name = scenes.get(i).getName();
-            names[i] = "vi".equals(locale.getLanguage()) ? vietnamese[i]
-                    : name.substring(3, name.length() - 4).replace('-', ' ');
-            if (name.equals(current)) checked = i;
+            if (scenes.get(i).getName().equals(current)) {
+                checked = i;
+                break;
+            }
         }
         new android.app.AlertDialog.Builder(this)
                 .setTitle(R.string.wallpaper_label)
