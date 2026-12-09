@@ -2547,7 +2547,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private StatReading readStats() {
         int cpu = cpuPercent();
         long[] mem = memUsedOfTotalMb();
-        int ram = mem == null || mem[1] <= 0 ? -1 : (int) Math.round(100d * (mem[1] - mem[0]) / mem[1]);
+        int ram = mem == null || mem[1] <= 0 ? -1 : (int) Math.round(100d * mem[0] / mem[1]);
         return new StatReading(cpu, ram);
     }
 
