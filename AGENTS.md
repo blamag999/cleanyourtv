@@ -5,6 +5,16 @@ others) working in this repository. People should start with [README.md](README.
 [CONTRIBUTING.md](CONTRIBUTING.md); this file repeats their rules in the form an agent needs, and links
 to them for the detail.
 
+## Custom branch rules (`custom/launcher-v3.6`)
+
+- **No unconfirmed OTA / Release**: Commit and push code changes to `custom/launcher-v3.6` as normal,
+  but **never** bump `versionCode`/`versionName`, create or push a `v*` tag, or trigger
+  `.github/workflows/release-launcher.yml` until the user explicitly confirms publishing an OTA release.
+- **Propose before major UI or device changes**: For UI/UX redesigns, menu layouts, or ADB/system
+  debloat & optimization on the TV box, present options or an audit report first and wait for approval.
+- **OTA builds via GitHub Actions**: When a release is confirmed, build & publish via
+  `.github/workflows/release-launcher.yml` (signed with repo secrets) instead of local ADB sideloading.
+
 ## First: which job are you doing?
 
 | You were asked to | Do this |
