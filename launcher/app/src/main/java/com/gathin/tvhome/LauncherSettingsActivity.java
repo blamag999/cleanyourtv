@@ -1,7 +1,6 @@
 package com.gathin.tvhome;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -12,9 +11,10 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
-/** Clean, Apple TV-inspired settings owned by the CleanYourTV launcher. */
+/** Clean, Apple TV (tvOS)-inspired 2-column settings owned by the CleanYourTV launcher. */
 public final class LauncherSettingsActivity extends Activity {
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -27,10 +27,12 @@ public final class LauncherSettingsActivity extends Activity {
 
     private SharedPreferences choices;
     private final TextView[] clockChoices = new TextView[CLOCK_FORMATS.length];
-    private TextView wallpaperChoice;
-    private TextView statsChoice;
-    private TextView lunarChoice;
-    private TextView voiceAssistantChoice;
+    private View wallpaperChoice;
+    private TextView wallpaperValue;
+    private TextView statsValue;
+    private TextView lunarValue;
+    private View voiceAssistantChoice;
+    private TextView voiceAssistantValue;
     private String clockFormat;
     private boolean showStats;
     private boolean lunarDate;
@@ -42,8 +44,8 @@ public final class LauncherSettingsActivity extends Activity {
         choices = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         Config config = Config.load(this);
 
-        TextView version = findViewById(R.id.settingsVersion);
-        version.setText("v" + OtaUpdater.currentVersionName(this));
+        String ver = OtaUpdater.currentVersionName(this);
+        ((TextView) findViewById(R.id.settingsVersion)).setText("v" + ver);
 
         View reorderChoice = findViewById(R.id.reorderChoice);
         reorderChoice.setVisibility(config.launcherSettingsButton ? View.VISIBLE : View.GONE);
@@ -79,18 +81,19 @@ public final class LauncherSettingsActivity extends Activity {
         }
 
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
+        wallpaperValue = findViewById(R.id.wallpaperValue);
         wallpaperChoice.setOnClickListener(v -> showWallpaperPicker());
 
-        statsChoice = findViewById(R.id.statsChoice);
-        statsChoice.setOnClickListener(v -> {
+        statsValue = findViewById(R.id.statsValue);
+        findViewById(R.id.statsChoice).setOnClickListener(v -> {
             showStats = !showStats;
             choices.edit().putBoolean(Config.SHOW_STATS_KEY, showStats).apply();
             changed();
             refresh();
         });
 
-        lunarChoice = findViewById(R.id.lunarChoice);
-        lunarChoice.setOnClickListener(v -> {
+        lunarValue = findViewById(R.id.lunarValue);
+        findViewById(R.id.lunarChoice).setOnClickListener(v -> {
             lunarDate = !lunarDate;
             choices.edit().putBoolean(Config.LUNAR_DATE_KEY, lunarDate).apply();
             changed();
@@ -101,19 +104,17 @@ public final class LauncherSettingsActivity extends Activity {
                 open(new Intent(this, HomeSettingsActivity.class)));
 
         voiceAssistantChoice = findViewById(R.id.voiceAssistantChoice);
+        voiceAssistantValue = findViewById(R.id.voiceAssistantValue);
         Intent katnissInfo = SystemSettings.appInfo(this, KATNISS_PACKAGE);
         if (katnissInfo != null && isPackageInstalled(KATNISS_PACKAGE)) {
             voiceAssistantChoice.setVisibility(View.VISIBLE);
             voiceAssistantChoice.setOnClickListener(v -> open(katnissInfo));
         }
 
-        TextView otaUpdateChoice = findViewById(R.id.otaUpdateChoice);
+        View otaUpdateChoice = findViewById(R.id.otaUpdateChoice);
+        TextView otaUpdateValue = findViewById(R.id.otaUpdateValue);
         if (OtaUpdater.isEnabled(this)) {
-            String ver = OtaUpdater.currentVersionName(this);
-            String avail = OtaUpdater.cachedAvailableTag(this);
-            otaUpdateChoice.setText(avail != null
-                    ? getString(R.string.ota_menu_row_available, avail, ver)
-                    : getString(R.string.ota_menu_row, ver));
+            otaUpdateValue.setText("v" + ver + "  ›");
             otaUpdateChoice.setOnClickListener(v -> OtaUpdater.checkInteractive(this));
         } else {
             otaUpdateChoice.setVisibility(View.GONE);
@@ -136,41 +137,41 @@ public final class LauncherSettingsActivity extends Activity {
         String[] names = BundledScenes.displayNames(this, scenes);
         String current = choices.getString(Config.WALLPAPER_CHOICE_KEY, scenes.get(0).getName());
         int checked = 0;
+        List<TvDialog.Row> rows = new ArrayList<>(scenes.size());
         for (int i = 0; i < scenes.size(); i++) {
-            if (scenes.get(i).getName().equals(current)) {
-                checked = i;
-                break;
-            }
+            boolean selected = scenes.get(i).getName().equals(current);
+            if (selected) checked = i;
+            rows.add(new TvDialog.Row(names[i], selected ? "✓" : null));
         }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.wallpaper_label)
-                .setSingleChoiceItems(names, checked, (dialog, which) -> {
+        TvDialog.showList(this,
+                getText(R.string.wallpaper_label),
+                null,
+                rows,
+                checked,
+                (dialog, which) -> {
                     dialog.dismiss();
                     choices.edit().putString(Config.WALLPAPER_CHOICE_KEY, scenes.get(which).getName()).apply();
                     changed();
                     refresh();
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                },
+                getText(android.R.string.cancel),
+                null);
     }
 
     private void refresh() {
         for (int i = 0; i < clockChoices.length; i++) {
             clockChoices[i].setSelected(CLOCK_FORMATS[i].equals(clockFormat));
         }
-        wallpaperChoice.setText(getString(R.string.wallpaper_label) + "  ·  " + currentWallpaperLabel());
-        statsChoice.setText(getString(R.string.show_stats_label) + "  ·  "
-                + getString(showStats ? R.string.state_on : R.string.state_off));
-        lunarChoice.setText(getString(R.string.lunar_date_label) + "  ·  "
-                + getString(lunarDate ? R.string.state_on : R.string.state_off));
+        wallpaperValue.setText(currentWallpaperLabel() + "  ›");
+        statsValue.setText(getString(showStats ? R.string.state_on : R.string.state_off));
+        lunarValue.setText(getString(lunarDate ? R.string.state_on : R.string.state_off));
         refreshVoiceAssistant();
     }
 
     private void refreshVoiceAssistant() {
         if (voiceAssistantChoice == null || voiceAssistantChoice.getVisibility() != View.VISIBLE) return;
         boolean enabled = isPackageEnabled(KATNISS_PACKAGE);
-        voiceAssistantChoice.setText(getString(R.string.voice_assistant_label) + "  ·  "
-                + getString(enabled ? R.string.state_on : R.string.state_off));
+        voiceAssistantValue.setText(getString(enabled ? R.string.state_on : R.string.state_off) + "  ›");
     }
 
     private boolean isPackageInstalled(String pkg) {

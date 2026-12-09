@@ -6,11 +6,11 @@
     android:fillViewport="true">
 
     <LinearLayout
-        android:layout_width="620dp"
+        android:layout_width="640dp"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:orientation="vertical"
-        android:paddingTop="36dp"
+        android:paddingTop="34dp"
         android:paddingBottom="40dp">
 
         <LinearLayout
@@ -51,9 +51,38 @@
             style="@style/SettingsSectionHeader"
             android:text="@string/settings_section_display" />
 
-        <TextView
+        <!-- Wallpaper 2-column row -->
+        <LinearLayout
             android:id="@+id/wallpaperChoice"
-            style="@style/SettingsRow" />
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:background="@drawable/settings_choice_bg"
+            android:focusable="true"
+            android:clickable="true">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="@string/wallpaper_label"
+                android:textColor="@color/settings_row_text"
+                android:duplicateParentState="true"
+                android:textSize="17sp"
+                android:fontFamily="@string/font_medium" />
+
+            <TextView
+                android:id="@+id/wallpaperValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/tv_dialog_row_subtext"
+                android:duplicateParentState="true"
+                android:textSize="15sp"
+                android:fontFamily="@string/font_regular" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
@@ -63,7 +92,7 @@
             android:paddingStart="6dp"
             android:paddingEnd="6dp"
             android:text="@string/clock_format_label"
-            android:textColor="#B3FFFFFF"
+            android:textColor="#99FFFFFF"
             android:textSize="14sp"
             android:fontFamily="@string/font_medium" />
 
@@ -91,35 +120,177 @@
                 android:text="@string/clock_format_24" />
         </LinearLayout>
 
-        <TextView
+        <!-- CPU & RAM 2-column row -->
+        <LinearLayout
             android:id="@+id/statsChoice"
-            style="@style/SettingsRow"
-            android:layout_marginTop="12dp" />
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:background="@drawable/settings_choice_bg"
+            android:focusable="true"
+            android:clickable="true">
 
-        <TextView
+            <TextView
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="@string/show_stats_label"
+                android:textColor="@color/settings_row_text"
+                android:duplicateParentState="true"
+                android:textSize="17sp"
+                android:fontFamily="@string/font_medium" />
+
+            <TextView
+                android:id="@+id/statsValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/tv_dialog_row_subtext"
+                android:duplicateParentState="true"
+                android:textSize="15sp"
+                android:fontFamily="@string/font_medium" />
+        </LinearLayout>
+
+        <!-- Lunar calendar 2-column row -->
+        <LinearLayout
             android:id="@+id/lunarChoice"
-            style="@style/SettingsRow"
-            android:layout_marginTop="10dp" />
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:background="@drawable/settings_choice_bg"
+            android:focusable="true"
+            android:clickable="true">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="@string/lunar_date_label"
+                android:textColor="@color/settings_row_text"
+                android:duplicateParentState="true"
+                android:textSize="17sp"
+                android:fontFamily="@string/font_medium" />
+
+            <TextView
+                android:id="@+id/lunarValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/tv_dialog_row_subtext"
+                android:duplicateParentState="true"
+                android:textSize="15sp"
+                android:fontFamily="@string/font_medium" />
+        </LinearLayout>
 
         <TextView
             style="@style/SettingsSectionHeader"
             android:text="@string/settings_section_system" />
 
-        <TextView
+        <!-- Default home 2-column row -->
+        <LinearLayout
             android:id="@+id/defaultHomeChoice"
-            style="@style/SettingsRow"
-            android:text="@string/home_settings" />
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:background="@drawable/settings_choice_bg"
+            android:focusable="true"
+            android:clickable="true">
 
-        <TextView
+            <TextView
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="@string/home_settings"
+                android:textColor="@color/settings_row_text"
+                android:duplicateParentState="true"
+                android:textSize="17sp"
+                android:fontFamily="@string/font_medium" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="›"
+                android:textColor="@color/tv_dialog_row_subtext"
+                android:duplicateParentState="true"
+                android:textSize="18sp" />
+        </LinearLayout>
+
+        <!-- Google Voice Assistant 2-column row -->
+        <LinearLayout
             android:id="@+id/voiceAssistantChoice"
-            style="@style/SettingsRow"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
             android:layout_marginTop="10dp"
-            android:visibility="gone" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:background="@drawable/settings_choice_bg"
+            android:focusable="true"
+            android:clickable="true"
+            android:visibility="gone">
 
-        <TextView
+            <TextView
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="@string/voice_assistant_label"
+                android:textColor="@color/settings_row_text"
+                android:duplicateParentState="true"
+                android:textSize="17sp"
+                android:fontFamily="@string/font_medium" />
+
+            <TextView
+                android:id="@+id/voiceAssistantValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/tv_dialog_row_subtext"
+                android:duplicateParentState="true"
+                android:textSize="15sp"
+                android:fontFamily="@string/font_medium" />
+        </LinearLayout>
+
+        <!-- OTA Update 2-column row -->
+        <LinearLayout
             android:id="@+id/otaUpdateChoice"
-            style="@style/SettingsRow"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
             android:layout_marginTop="10dp"
-            android:text="@string/ota_title" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:background="@drawable/settings_choice_bg"
+            android:focusable="true"
+            android:clickable="true">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="@string/ota_title"
+                android:textColor="@color/settings_row_text"
+                android:duplicateParentState="true"
+                android:textSize="17sp"
+                android:fontFamily="@string/font_medium" />
+
+            <TextView
+                android:id="@+id/otaUpdateValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/tv_dialog_row_subtext"
+                android:duplicateParentState="true"
+                android:textSize="15sp"
+                android:fontFamily="@string/font_regular" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

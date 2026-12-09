@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="540dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/tv_dialog_bg"
+    android:paddingStart="26dp"
+    android:paddingEnd="26dp"
+    android:paddingTop="24dp"
+    android:paddingBottom="22dp"
+    android:elevation="20dp">
+
+    <TextView
+        android:id="@+id/dialogTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:textColor="#FFFFFFFF"
+        android:textSize="23sp"
+        android:fontFamily="@string/font_medium"
+        android:letterSpacing="-0.01" />
+
+    <TextView
+        android:id="@+id/dialogMessage"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:textColor="#B3FFFFFF"
+        android:textSize="15sp"
+        android:lineSpacingExtra="4dp"
+        android:fontFamily="@string/font_regular"
+        android:visibility="gone" />
+
+    <ProgressBar
+        android:id="@+id/dialogProgress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginStart="6dp"
+        android:layout_marginEnd="6dp"
+        android:max="100"
+        android:progressDrawable="@drawable/tv_progress_bar"
+        android:visibility="gone" />
+
+    <ScrollView
+        android:id="@+id/dialogScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:scrollbars="none"
+        android:overScrollMode="never"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/dialogRows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </ScrollView>
+
+    <LinearLayout
+        android:id="@+id/dialogActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:orientation="horizontal"
+        android:gravity="end"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/dialogNegative"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:minWidth="104dp"
+            android:gravity="center"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:background="@drawable/tv_dialog_btn_bg"
+            android:textColor="@color/settings_row_text"
+            android:textSize="15sp"
+            android:fontFamily="@string/font_medium"
+            android:focusable="true"
+            android:clickable="true"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/dialogPositive"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:minWidth="120dp"
+            android:layout_marginStart="10dp"
+            android:gravity="center"
+            android:paddingStart="22dp"
+            android:paddingEnd="22dp"
+            android:background="@drawable/tv_dialog_btn_bg"
+            android:textColor="@color/settings_row_text"
+            android:textSize="15sp"
+            android:fontFamily="@string/font_medium"
+            android:focusable="true"
+            android:clickable="true"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

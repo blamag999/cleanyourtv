@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:layout_marginBottom="4dp"
+    android:background="@drawable/input_row_bg"
+    android:focusable="true"
+    android:clickable="true">
+
+    <TextView
+        android:id="@+id/rowTitle"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="wrap_content"
+        android:singleLine="true"
+        android:ellipsize="end"
+        android:textColor="@color/settings_row_text"
+        android:duplicateParentState="true"
+        android:textSize="16sp"
+        android:fontFamily="@string/font_medium" />
+
+    <TextView
+        android:id="@+id/rowValue"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:maxWidth="220dp"
+        android:singleLine="true"
+        android:ellipsize="end"
+        android:textColor="@color/tv_dialog_row_subtext"
+        android:duplicateParentState="true"
+        android:textSize="15sp"
+        android:fontFamily="@string/font_regular"
+        android:visibility="gone" />
+</LinearLayout>

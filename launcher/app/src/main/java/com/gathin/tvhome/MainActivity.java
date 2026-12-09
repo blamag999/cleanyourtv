@@ -2347,9 +2347,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void setupSimpleTopBar(TextView settings) {
         ViewGroup bar = findViewById(R.id.topButtons);
+        int padH = Math.round(5 * density);
+        int padV = Math.round(4 * density);
+        bar.setBackgroundResource(R.drawable.top_bar_dock_bg);
+        bar.setPadding(padH, padV, padH, padV);
+
         settings.setText(R.string.settings);
-        settings.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_settings, 0, 0, 0);
+        settings.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.simple_box_settings, 0, 0, 0);
         makeIconOnly(settings);
+        styleSimpleTopItem(settings, false);
         settings.setFocusableInTouchMode(true);
         settings.setOnClickListener(v -> {
             v.requestFocus();
@@ -2366,25 +2372,47 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
 
         TextView power = simpleTopAction(bar, R.string.power_menu, R.drawable.simple_restart, v -> showPowerConfirmation());
-        simpleNetworkButton = simpleTopAction(bar, R.string.wifi, R.drawable.ic_wifi,
+        simpleNetworkButton = simpleTopAction(bar, R.string.wifi, R.drawable.simple_wifi,
                 v -> open(systemIntent(Settings.ACTION_WIFI_SETTINGS)));
-        simpleNetworkIcon = R.drawable.ic_wifi;
+        simpleNetworkIcon = R.drawable.simple_wifi;
         TextView launcherSettings = simpleTopAction(bar, R.string.cleanyourtv_settings,
                 R.drawable.simple_launcher_settings, this::showCustomSettingsMenu);
         TextView developer = simpleTopAction(bar, R.string.developer_settings,
                 R.drawable.simple_developer, v -> openDeveloperSettings());
         int index = bar.indexOfChild(settings);
         if (getResources().getBoolean(R.bool.rtl_menu_bar)) {
+            styleSimpleTopItem(settings, true);
+            styleSimpleTopItem(developer, false);
+            styleSimpleTopItem(launcherSettings, false);
+            styleSimpleTopItem(simpleNetworkButton, false);
+            styleSimpleTopItem(power, false);
             bar.addView(developer, index + 1);
             bar.addView(launcherSettings, index + 2);
             bar.addView(simpleNetworkButton, index + 3);
             bar.addView(power, index + 4);
         } else {
+            styleSimpleTopItem(power, true);
+            styleSimpleTopItem(simpleNetworkButton, false);
+            styleSimpleTopItem(launcherSettings, false);
+            styleSimpleTopItem(developer, false);
+            styleSimpleTopItem(settings, false);
             bar.addView(power, index);
             bar.addView(simpleNetworkButton, index + 1);
             bar.addView(launcherSettings, index + 2);
             bar.addView(developer, index + 3);
         }
+    }
+
+    private void styleSimpleTopItem(TextView button, boolean first) {
+        button.setBackgroundResource(R.drawable.top_bar_dock_item_bg);
+        int size = Math.round(40 * density);
+        int pad = Math.round(9 * density);
+        button.setPadding(pad, 0, pad, 0);
+        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) button.getLayoutParams();
+        lp.width = size;
+        lp.height = size;
+        lp.setMarginStart(first ? 0 : Math.round(4 * density));
+        button.setLayoutParams(lp);
     }
 
     private void openDeveloperSettings() {
@@ -2483,16 +2511,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void showPowerConfirmation() {
         boolean supported = HomeKeyService.canOpenPowerMenu();
-        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.power_menu)
-                .setMessage(supported ? R.string.simple_power_confirm : R.string.simple_power_unavailable)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(android.R.string.ok, (d, which) -> {
-                    if (supported) HomeKeyService.openPowerMenu();
-                }).show();
-        View cancel = dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE);
-        cancel.setFocusableInTouchMode(true);
-        cancel.requestFocus();
+        android.app.Dialog dialog = TvDialog.showConfirm(this,
+                getText(R.string.power_menu),
+                getText(supported ? R.string.simple_power_confirm : R.string.simple_power_unavailable),
+                supported ? getText(android.R.string.ok) : null,
+                supported ? HomeKeyService::openPowerMenu : null,
+                getText(android.R.string.cancel),
+                null);
+        View cancel = dialog.findViewById(R.id.dialogNegative);
+        if (cancel != null) cancel.requestFocus();
     }
 
     private void showScenePicker(View opener) {
@@ -2502,23 +2529,28 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         android.content.SharedPreferences prefs = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         String current = prefs.getString(Config.WALLPAPER_CHOICE_KEY, scenes.get(0).getName());
         int checked = 0;
+        List<TvDialog.Row> rows = new ArrayList<>(scenes.size());
         for (int i = 0; i < scenes.size(); i++) {
-            if (scenes.get(i).getName().equals(current)) {
-                checked = i;
-                break;
-            }
+            boolean selected = scenes.get(i).getName().equals(current);
+            if (selected) checked = i;
+            rows.add(new TvDialog.Row(names[i], selected ? "✓" : null));
         }
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.wallpaper_label)
-                .setSingleChoiceItems(names, checked, (dialog, which) -> {
+        TvDialog.showList(this,
+                getText(R.string.wallpaper_label),
+                null,
+                rows,
+                checked,
+                (dialog, which) -> {
                     dialog.dismiss();
                     prefs.edit().putString(Config.WALLPAPER_CHOICE_KEY, scenes.get(which).getName()).apply();
-                    opener.requestFocus();
-                    rememberTopAction(opener);
+                    if (opener != null) {
+                        opener.requestFocus();
+                        rememberTopAction(opener);
+                    }
                     recreate();
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                },
+                getText(android.R.string.cancel),
+                null);
     }
 
     private void stopStats() {
@@ -3282,9 +3314,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             btnWifi.setText(null);
         }
         if (simpleNetworkButton != null) {
-            if (icon != simpleNetworkIcon) {
-                simpleNetworkIcon = icon;
-                simpleNetworkButton.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
+            int simpleIcon = icon == R.drawable.ic_wifi ? R.drawable.simple_wifi : icon;
+            if (simpleIcon != simpleNetworkIcon) {
+                simpleNetworkIcon = simpleIcon;
+                simpleNetworkButton.setCompoundDrawablesRelativeWithIntrinsicBounds(simpleIcon, 0, 0, 0);
             }
             simpleNetworkButton.setContentDescription(networkDescription);
         }

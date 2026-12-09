@@ -184,12 +184,12 @@ final class OtaUpdater {
         final String pkg = activity.getPackageName();
         final String localVersion = currentVersionName(activity);
         final AtomicBoolean cancelled = new AtomicBoolean(false);
-        AlertDialog checking = new AlertDialog.Builder(activity)
-                .setTitle(R.string.ota_title)
-                .setMessage(activity.getString(R.string.ota_checking, repoName))
-                .setNegativeButton(android.R.string.cancel, (d, w) -> cancelled.set(true))
-                .setOnCancelListener(d -> cancelled.set(true))
-                .show();
+        TvDialog.ProgressHandle checking = TvDialog.showProgress(activity,
+                activity.getText(R.string.ota_title),
+                activity.getString(R.string.ota_checking, repoName),
+                true,
+                activity.getText(android.R.string.cancel),
+                () -> cancelled.set(true));
 
         IO.execute(() -> {
             try {
@@ -236,33 +236,34 @@ final class OtaUpdater {
                     : release.notes;
             msg.append("\n\n").append(notes);
         }
-        AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setTitle(R.string.ota_available_title)
-                .setMessage(msg.toString())
-                .setPositiveButton(R.string.ota_install_now, (d, w) -> startDownloadAndInstall(activity, release))
-                .setNegativeButton(R.string.ota_later, null)
-                .show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
+        TvDialog.showConfirm(activity,
+                activity.getText(R.string.ota_available_title),
+                msg.toString(),
+                activity.getText(R.string.ota_install_now),
+                () -> startDownloadAndInstall(activity, release),
+                activity.getText(R.string.ota_later),
+                null);
     }
 
     private static void startDownloadAndInstall(Activity activity, Release release) {
         if (!activity.getPackageManager().canRequestPackageInstalls()) {
-            new AlertDialog.Builder(activity)
-                    .setTitle(R.string.ota_permission_title)
-                    .setMessage(R.string.ota_permission_message)
-                    .setPositiveButton(R.string.settings, (d, w) -> openInstallPermissionSettings(activity))
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show();
+            TvDialog.showConfirm(activity,
+                    activity.getText(R.string.ota_permission_title),
+                    activity.getText(R.string.ota_permission_message),
+                    activity.getText(R.string.settings),
+                    () -> openInstallPermissionSettings(activity),
+                    activity.getText(android.R.string.cancel),
+                    null);
             return;
         }
 
         final AtomicBoolean cancelled = new AtomicBoolean(false);
-        AlertDialog progress = new AlertDialog.Builder(activity)
-                .setTitle(R.string.ota_downloading_title)
-                .setMessage(activity.getString(R.string.ota_downloading_progress, 0, formatSize(release.assetSize)))
-                .setNegativeButton(android.R.string.cancel, (d, w) -> cancelled.set(true))
-                .setCancelable(false)
-                .show();
+        TvDialog.ProgressHandle progress = TvDialog.showProgress(activity,
+                activity.getText(R.string.ota_downloading_title),
+                activity.getString(R.string.ota_downloading_progress, 0, formatSize(release.assetSize)),
+                false,
+                activity.getText(android.R.string.cancel),
+                () -> cancelled.set(true));
 
         IO.execute(() -> {
             File target = OtaApkProvider.apkFile(activity);
@@ -277,8 +278,8 @@ final class OtaUpdater {
                             ? formatSize(done) + " / " + formatSize(total)
                             : formatSize(done);
                     mainHandler().post(() -> {
-                        if (!cancelled.get() && progress.isShowing()) {
-                            progress.setMessage(activity.getString(R.string.ota_downloading_progress, pct, sizeLabel));
+                        if (!cancelled.get() && progress.dialog.isShowing()) {
+                            progress.update(pct, activity.getString(R.string.ota_downloading_progress, pct, sizeLabel));
                         }
                     });
                 });
@@ -349,11 +350,13 @@ final class OtaUpdater {
     }
 
     private static void showInfo(Activity activity, String message) {
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.ota_title)
-                .setMessage(message)
-                .setPositiveButton(android.R.string.ok, null)
-                .show();
+        TvDialog.showConfirm(activity,
+                activity.getText(R.string.ota_title),
+                message,
+                activity.getText(android.R.string.ok),
+                null,
+                null,
+                null);
     }
 
     // ---- verification ----------------------------------------------------------------------------

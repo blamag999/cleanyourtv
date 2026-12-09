@@ -96,19 +96,25 @@ final class RemoteButtonSettings {
         SharedPreferences preferences = context.getSharedPreferences(SETTINGS, Context.MODE_PRIVATE);
         Button[] buttons = BUTTONS;
         Map<String, CharSequence> destinations = destinations(context);
-        CharSequence[] rows = new CharSequence[buttons.length];
-        for (int i = 0; i < buttons.length; i++) {
-            Button button = buttons[i];
+        List<TvDialog.Row> rows = new ArrayList<>(buttons.length);
+        for (Button button : buttons) {
             String target = button.target(preferences);
-            rows[i] = context.getString(R.string.remote_button_row, context.getString(button.title),
-                    VOICE.equals(target) ? context.getText(R.string.remote_button_voice)
-                            : destinations.containsKey(target) ? destinations.get(target) : target);
+            CharSequence targetLabel = VOICE.equals(target)
+                    ? context.getText(R.string.remote_button_voice)
+                    : destinations.containsKey(target) ? destinations.get(target) : target;
+            rows.add(new TvDialog.Row(context.getString(button.title), targetLabel + "  ›"));
         }
-        new AlertDialog.Builder(context)
-                .setTitle(R.string.remote_button_settings)
-                .setItems(rows, (dialog, index) -> choose(context, preferences, buttons[index], destinations))
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+        TvDialog.showList(context,
+                context.getText(R.string.remote_button_settings),
+                null,
+                rows,
+                0,
+                (dialog, index) -> {
+                    dialog.dismiss();
+                    choose(context, preferences, buttons[index], destinations);
+                },
+                context.getText(android.R.string.cancel),
+                null);
     }
 
     private static void choose(Context context, SharedPreferences preferences, Button button,
@@ -120,17 +126,25 @@ final class RemoteButtonSettings {
             destinations = micTargets;
         }
         List<String> targets = new ArrayList<>(destinations.keySet());
-        CharSequence[] labels = destinations.values().toArray(new CharSequence[0]);
-        new AlertDialog.Builder(context)
-                .setTitle(button.title)
-                .setSingleChoiceItems(labels, targets.indexOf(button.target(preferences)), (dialog, index) -> {
+        String current = button.target(preferences);
+        int selectedIndex = Math.max(0, targets.indexOf(current));
+        List<TvDialog.Row> rows = new ArrayList<>(targets.size());
+        for (int i = 0; i < targets.size(); i++) {
+            String key = targets.get(i);
+            rows.add(new TvDialog.Row(destinations.get(key), key.equals(current) ? "✓" : null));
+        }
+        TvDialog.showList(context,
+                context.getText(button.title),
+                null,
+                rows,
+                selectedIndex,
+                (dialog, index) -> {
                     preferences.edit().putString(button.name(), targets.get(index)).apply();
                     dialog.dismiss();
                     show(context);
-                })
-                .setNegativeButton(android.R.string.cancel, (dialog, which) -> show(context))
-                .setOnCancelListener(dialog -> show(context))
-                .show();
+                },
+                context.getText(android.R.string.cancel),
+                () -> show(context));
     }
 
     private static Map<String, CharSequence> destinations(Context context) {
