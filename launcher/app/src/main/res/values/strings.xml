@@ -204,4 +204,7 @@
     <string name="ota_downgrade_blocked">Release versionCode (%1$d) is older than installed (%2$d).</string>
     <string name="ota_signature_mismatch">APK signing key does not match the installed launcher.</string>
     <string name="ota_installer_unavailable">No Android package installer is available on this device.</string>
+    <string name="cleanyourtv_settings">CleanYourTV settings</string>
+    <string name="developer_settings">Developer options</string>
+    <string name="developer_settings_unavailable">Developer options are not enabled on this device.</string>
 </resources>

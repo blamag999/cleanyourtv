@@ -172,4 +172,7 @@
     <string name="ota_downgrade_blocked">Phiên bản tải về (code %1$d) cũ hơn bản đang cài (%2$d).</string>
     <string name="ota_signature_mismatch">Chữ ký APK không khớp với phiên bản đang cài.</string>
     <string name="ota_installer_unavailable">Thiết bị không có trình cài đặt gói Android.</string>
+    <string name="cleanyourtv_settings">Cài đặt CleanYourTV</string>
+    <string name="developer_settings">Tùy chọn nhà phát triển</string>
+    <string name="developer_settings_unavailable">Chưa bật Tùy chọn nhà phát triển trên thiết bị này.</string>
 </resources>

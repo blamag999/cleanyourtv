@@ -2364,7 +2364,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             v.requestFocus();
             rememberTopAction(v);
             rememberTopViewport();
-            showCustomSettingsMenu();
+            showCustomSettingsMenu(v);
             return true;
         });
 
@@ -2372,26 +2372,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         simpleNetworkButton = simpleTopAction(bar, R.string.wifi, R.drawable.ic_wifi,
                 v -> open(systemIntent(Settings.ACTION_WIFI_SETTINGS)));
         simpleNetworkIcon = R.drawable.ic_wifi;
-        TextView wallpaper = simpleTopAction(bar, R.string.wallpaper_label, R.drawable.simple_wallpaper, this::showScenePicker);
+        TextView launcherSettings = simpleTopAction(bar, R.string.cleanyourtv_settings,
+                R.drawable.simple_launcher_settings, this::showCustomSettingsMenu);
+        TextView developer = simpleTopAction(bar, R.string.developer_settings,
+                R.drawable.simple_developer, v -> openDeveloperSettings());
         int index = bar.indexOfChild(settings);
         if (getResources().getBoolean(R.bool.rtl_menu_bar)) {
-            bar.addView(wallpaper, index + 1);
-            bar.addView(simpleNetworkButton, index + 2);
-            bar.addView(power, index + 3);
+            bar.addView(developer, index + 1);
+            bar.addView(launcherSettings, index + 2);
+            bar.addView(simpleNetworkButton, index + 3);
+            bar.addView(power, index + 4);
         } else {
             bar.addView(power, index);
             bar.addView(simpleNetworkButton, index + 1);
-            bar.addView(wallpaper, index + 2);
+            bar.addView(launcherSettings, index + 2);
+            bar.addView(developer, index + 3);
         }
     }
 
-    private void showCustomSettingsMenu() {
+    private void openDeveloperSettings() {
+        try {
+            startActivity(systemIntent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(this, R.string.developer_settings_unavailable, Toast.LENGTH_SHORT).show();
+            open(systemIntent(Settings.ACTION_DEVICE_INFO_SETTINGS));
+        }
+    }
+
+    private void showCustomSettingsMenu(View opener) {
         List<CharSequence> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
-        if (RemoteButtonSettings.supported()) {
-            labels.add(getText(R.string.remote_button_settings));
-            actions.add(() -> RemoteButtonSettings.show(this));
-        }
+        labels.add(getText(R.string.wallpaper_label));
+        actions.add(() -> showScenePicker(opener));
         if (OtaUpdater.isEnabled(this)) {
             String ver = OtaUpdater.currentVersionName(this);
             String avail = OtaUpdater.cachedAvailableTag(this);
@@ -2400,13 +2412,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     : getString(R.string.ota_menu_row, ver));
             actions.add(() -> OtaUpdater.checkInteractive(this));
         }
+        if (RemoteButtonSettings.supported()) {
+            labels.add(getText(R.string.remote_button_settings));
+            actions.add(() -> RemoteButtonSettings.show(this));
+        }
         labels.add(getText(R.string.reorder));
         actions.add(this::toggleReorder);
         labels.add(getText(R.string.launcher_settings));
         actions.add(() -> startActivityForResult(
                 new Intent(this, LauncherSettingsActivity.class), LAUNCHER_SETTINGS_REQUEST));
         new android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.launcher_settings)
+                .setTitle(R.string.cleanyourtv_settings)
                 .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> actions.get(which).run())
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();

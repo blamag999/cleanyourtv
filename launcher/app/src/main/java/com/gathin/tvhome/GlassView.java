@@ -2,6 +2,7 @@ package com.gathin.tvhome;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -10,28 +11,33 @@ import android.util.AttributeSet;
 import android.view.View;
 
 /**
- * A translucent glass slab: soft sheen fill, bright top specular, crisp rim and a faint outer glow.
+ * High-contrast floating focus frame: a dark contrast channel hugs the tile edge so white or bright
+ * app tiles never wash out the border, framed by a vivid outer focus ring and a soft outer halo.
  * One instance floats over the grid and is moved with spring animations between tiles.
  */
 public class GlassView extends View {
 
     /** Outer glow room around the tile border (dp); shared with MainActivity.onTileFocused/refitGlass. */
-    static final float GLOW_INSET_DP = 10f;
+    static final float GLOW_INSET_DP = 12f;
+
+    /** Default electric sky-cyan focus colour used for neutral/white/black tiles so focus never blends into white. */
+    private static final int DEFAULT_ACCENT_RGB = 0x38BDF8;
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint specular = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint contrastChannel = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint innerRim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
-    private final RectF innerRect = new RectF();
+    private final RectF outerRect = new RectF();
+    private final float[] hsv = new float[3];
     private final float density;
     private float radius;
-    /** Glow colour as 0xRRGGBB: white normally, or the focused app icon's dominant accent. */
-    private int glowRgb = 0xFFFFFF;
-    /** Glow strength: vivid coloured halo when accented, clean white glow otherwise. */
-    private int glowAlpha = 0x60;
-    /** glass_style rim or halo: no sheen and no fill, only the crisp rim (and, for halo, a prominent outer glow). */
+    /** Glow and focus-ring colour as 0xRRGGBB: vivid sky-cyan by default, or saturated app accent. */
+    private int glowRgb = DEFAULT_ACCENT_RGB;
+    /** Glow strength for the outer halo. */
+    private int glowAlpha = 0xC8;
+    /** glass_style rim or halo: no sheen and no fill, only the dual-ring focus frame (and outer halo). */
     private boolean flat;
     private boolean halo;
 
@@ -39,12 +45,12 @@ public class GlassView extends View {
         super(context, attrs);
         density = getResources().getDisplayMetrics().density;
         radius = 20f * density;
+        contrastChannel.setStyle(Paint.Style.STROKE);
+        contrastChannel.setStrokeWidth(3.0f * density);
+        contrastChannel.setColor(0xF00A0F1A);
         rim.setStyle(Paint.Style.STROKE);
         rim.setStrokeWidth(3.5f * density);
-        rim.setColor(0xFFFFFFFF);
-        innerRim.setStyle(Paint.Style.STROKE);
-        innerRim.setStrokeWidth(1.0f * density);
-        innerRim.setColor(0xB3FFFFFF);
+        rim.setColor(0xFF000000 | DEFAULT_ACCENT_RGB);
         glow.setStyle(Paint.Style.STROKE);
         // Cache the slab as a texture. The spring only changes translation, so the GPU can
         // move it without replaying clipPath and the glow on every frame. That path is
@@ -52,29 +58,31 @@ public class GlassView extends View {
         setLayerType(LAYER_TYPE_HARDWARE, null);
     }
 
-    /** Tints the rim and the outer glow to the focused app's dominant colour; 0 restores crisp white. */
+    /**
+     * Tints the outer ring and halo to a vivid, high-contrast accent; neutral/white or 0 falls back
+     * to electric sky-cyan so white app tiles stay unmistakably highlighted.
+     */
     void setAccent(int argb) {
         if (argb == 0) {
-            glowRgb = 0xFFFFFF;
-            glowAlpha = 0x68;
-            rim.setColor(0xFFFFFFFF);
-            innerRim.setColor(0xB3FFFFFF);
+            glowRgb = DEFAULT_ACCENT_RGB;
+            glowAlpha = 0xC8;
+            rim.setColor(0xFF000000 | DEFAULT_ACCENT_RGB);
         } else {
-            glowRgb = argb & 0xFFFFFF;
-            glowAlpha = 0xD0;
-            // Keep the border saturated and luminous (only ~16% lift toward white) so it stays
-            // unmistakably synced with the app icon's dominant colour from TV viewing distance.
-            int baseR = (glowRgb >> 16) & 0xFF;
-            int baseG = (glowRgb >> 8) & 0xFF;
-            int baseB = glowRgb & 0xFF;
-            int r = (baseR * 5 + 255) / 6;
-            int g = (baseG * 5 + 255) / 6;
-            int b = (baseB * 5 + 255) / 6;
-            rim.setColor(0xFF000000 | (r << 16) | (g << 8) | b);
-            int ir = (baseR + 255 * 2) / 3;
-            int ig = (baseG + 255 * 2) / 3;
-            int ib = (baseB + 255 * 2) / 3;
-            innerRim.setColor(0xCC000000 | (ir << 16) | (ig << 8) | ib);
+            Color.colorToHSV(argb | 0xFF000000, hsv);
+            if (hsv[1] < 0.25f) {
+                glowRgb = DEFAULT_ACCENT_RGB;
+                glowAlpha = 0xC8;
+                rim.setColor(0xFF000000 | DEFAULT_ACCENT_RGB);
+            } else {
+                // Keep hue synced with the app, but guarantee high saturation and brightness so it
+                // never washes out into pale white or muddy dark on TV screens.
+                hsv[1] = Math.max(hsv[1], 0.78f);
+                hsv[2] = Math.max(hsv[2], 0.96f);
+                int vivid = Color.HSVToColor(0xFF, hsv);
+                glowRgb = vivid & 0xFFFFFF;
+                glowAlpha = 0xD0;
+                rim.setColor(vivid);
+            }
         }
         invalidate();
     }
@@ -83,7 +91,7 @@ public class GlassView extends View {
     void setStyle(String style) {
         flat = Config.GLASS_RIM.equals(style) || Config.GLASS_HALO.equals(style);
         halo = Config.GLASS_HALO.equals(style);
-        rim.setStrokeWidth((halo ? 3.5f : flat ? 2.5f : 2.0f) * density);
+        rim.setStrokeWidth((halo ? 3.5f : flat ? 3.0f : 2.5f) * density);
         invalidate();
     }
 
@@ -101,13 +109,18 @@ public class GlassView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        float inset = GLOW_INSET_DP * density;   // room for the outer glow
+        float inset = GLOW_INSET_DP * density;   // room for the floating ring + outer glow
         rect.set(inset, inset, getWidth() - inset, getHeight() - inset);
+        float ringOffset = 3.0f * density;
+        outerRect.set(rect.left - ringOffset, rect.top - ringOffset,
+                rect.right + ringOffset, rect.bottom + ringOffset);
+        float outerRadius = radius + ringOffset;
 
-        // Outer glow: smooth quadratic falloff rings across the inset. Cached in hardware layer.
+        // 1. Outer glow: smooth quadratic falloff rings outside the floating focus ring.
         if (!flat || halo) {
-            int rings = 14;
-            float step = inset / rings;
+            float glowRoom = Math.max(2f * density, inset - ringOffset);
+            int rings = 12;
+            float step = glowRoom / rings;
             glow.setStrokeWidth(step + 0.6f);
             for (int i = 0; i < rings; i++) {
                 float o = step * (i + 0.5f);
@@ -115,16 +128,18 @@ public class GlassView extends View {
                 int a = Math.round(glowAlpha * t * t);
                 if (a <= 0) continue;
                 glow.setColor((a << 24) | glowRgb);
-                canvas.drawRoundRect(rect.left - o, rect.top - o, rect.right + o, rect.bottom + o, radius + o, radius + o, glow);
+                canvas.drawRoundRect(
+                        outerRect.left - o, outerRect.top - o,
+                        outerRect.right + o, outerRect.bottom + o,
+                        outerRadius + o, outerRadius + o, glow);
             }
         }
+
         if (flat) {
-            canvas.drawRoundRect(rect, radius, radius, rim);
-            float innerShift = rim.getStrokeWidth() * 0.5f;
-            innerRect.set(rect.left + innerShift, rect.top + innerShift,
-                    rect.right - innerShift, rect.bottom - innerShift);
-            float innerRadius = Math.max(0f, radius - innerShift);
-            canvas.drawRoundRect(innerRect, innerRadius, innerRadius, innerRim);
+            // 2. Dark contrast channel hugging the tile edge: separates bright/white tiles from the focus ring.
+            canvas.drawRoundRect(rect, radius, radius, contrastChannel);
+            // 3. Crisp vivid floating focus ring outside the dark channel.
+            canvas.drawRoundRect(outerRect, outerRadius, outerRadius, rim);
             return;
         }
 
@@ -137,6 +152,7 @@ public class GlassView extends View {
         canvas.drawRoundRect(rect, radius, radius, specular);
         canvas.restore();
 
-        canvas.drawRoundRect(rect, radius, radius, rim);
+        canvas.drawRoundRect(rect, radius, radius, contrastChannel);
+        canvas.drawRoundRect(outerRect, outerRadius, outerRadius, rim);
     }
 }
