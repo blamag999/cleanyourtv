@@ -1,0 +1,49 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep obsidian Apple TV-inspired background -->
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="0"
+                android:endX="54"
+                android:endY="108"
+                android:startColor="#FF1C222D"
+                android:endColor="#FF0D1016" />
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle top sheen -->
+    <path
+        android:fillColor="#14FFFFFF"
+        android:pathData="M0,0H108V42C82,48 26,48 0,42Z" />
+
+    <!-- Minimalist pure-white geometric monogram: CTV -->
+    <!-- C -->
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M37,43.5A12.5,12.5 0,1 0,37,64.5" />
+    <!-- T -->
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M45.5,41.5H63.5M54.5,41.5V66.5" />
+    <!-- V -->
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M70,41.5L79.5,66.5L89,41.5" />
+</vector>
