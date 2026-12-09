@@ -22,6 +22,7 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     static final String EXTRA_REORDER = "com.gathin.tvhome.extra.REORDER_FROM_SETTINGS";
+    private static final String KATNISS_PACKAGE = "com.google.android.katniss";
     private static final String[] CLOCK_FORMATS = {"system", "12", "24"};
 
     private SharedPreferences choices;
@@ -29,6 +30,7 @@ public final class LauncherSettingsActivity extends Activity {
     private TextView wallpaperChoice;
     private TextView statsChoice;
     private TextView lunarChoice;
+    private TextView voiceAssistantChoice;
     private String clockFormat;
     private boolean showStats;
     private boolean lunarDate;
@@ -98,6 +100,13 @@ public final class LauncherSettingsActivity extends Activity {
         findViewById(R.id.defaultHomeChoice).setOnClickListener(v ->
                 open(new Intent(this, HomeSettingsActivity.class)));
 
+        voiceAssistantChoice = findViewById(R.id.voiceAssistantChoice);
+        Intent katnissInfo = SystemSettings.appInfo(this, KATNISS_PACKAGE);
+        if (katnissInfo != null && isPackageInstalled(KATNISS_PACKAGE)) {
+            voiceAssistantChoice.setVisibility(View.VISIBLE);
+            voiceAssistantChoice.setOnClickListener(v -> open(katnissInfo));
+        }
+
         TextView otaUpdateChoice = findViewById(R.id.otaUpdateChoice);
         if (OtaUpdater.isEnabled(this)) {
             String ver = OtaUpdater.currentVersionName(this);
@@ -113,6 +122,12 @@ public final class LauncherSettingsActivity extends Activity {
         refresh();
         if (config.launcherSettingsButton) reorderChoice.requestFocus();
         else wallpaperChoice.requestFocus();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshVoiceAssistant();
     }
 
     private void showWallpaperPicker() {
@@ -148,6 +163,31 @@ public final class LauncherSettingsActivity extends Activity {
                 + getString(showStats ? R.string.state_on : R.string.state_off));
         lunarChoice.setText(getString(R.string.lunar_date_label) + "  ·  "
                 + getString(lunarDate ? R.string.state_on : R.string.state_off));
+        refreshVoiceAssistant();
+    }
+
+    private void refreshVoiceAssistant() {
+        if (voiceAssistantChoice == null || voiceAssistantChoice.getVisibility() != View.VISIBLE) return;
+        boolean enabled = isPackageEnabled(KATNISS_PACKAGE);
+        voiceAssistantChoice.setText(getString(R.string.voice_assistant_label) + "  ·  "
+                + getString(enabled ? R.string.state_on : R.string.state_off));
+    }
+
+    private boolean isPackageInstalled(String pkg) {
+        try {
+            getPackageManager().getApplicationInfo(pkg, 0);
+            return true;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    private boolean isPackageEnabled(String pkg) {
+        try {
+            return getPackageManager().getApplicationInfo(pkg, 0).enabled;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
     }
 
     private String currentWallpaperLabel() {

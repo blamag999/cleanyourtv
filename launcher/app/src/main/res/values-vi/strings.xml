@@ -183,4 +183,5 @@
     <string name="lunar_date_label">Lịch âm</string>
     <string name="state_on">Bật</string>
     <string name="state_off">Tắt</string>
+    <string name="voice_assistant_label">Trợ lý giọng nói (Google)</string>
 </resources>

@@ -215,4 +215,5 @@
     <string name="lunar_date_label">Lunar calendar</string>
     <string name="state_on">On</string>
     <string name="state_off">Off</string>
+    <string name="voice_assistant_label">Voice assistant (Google)</string>
 </resources>

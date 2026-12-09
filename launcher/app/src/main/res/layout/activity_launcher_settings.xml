@@ -111,6 +111,12 @@
             android:text="@string/home_settings" />
 
         <TextView
+            android:id="@+id/voiceAssistantChoice"
+            style="@style/SettingsRow"
+            android:layout_marginTop="10dp"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/otaUpdateChoice"
             style="@style/SettingsRow"
             android:layout_marginTop="10dp"
