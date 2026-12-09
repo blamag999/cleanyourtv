@@ -26,14 +26,27 @@ android {
         versionName '3.6'
     }
 
+    signingConfigs {
+        release {
+            def storePath = System.getenv('SIGNING_STORE_FILE')
+            if (storePath != null && !storePath.isEmpty()) {
+                storeFile file(storePath)
+                storePassword System.getenv('SIGNING_STORE_PASSWORD')
+                keyAlias System.getenv('SIGNING_KEY_ALIAS')
+                keyPassword System.getenv('SIGNING_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         release {
             // R8 strips and optimises the code (AndroidX included): smaller APK, faster start on a slow TV CPU.
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Sideloaded over ADB, never published: sign with the debug key so it installs over a debug build.
-            signingConfig signingConfigs.debug
+            // Use CI signing keystore when provided (matching local debug.keystore for seamless OTA updates);
+            // fall back to local debug.keystore when sideloading from a dev machine.
+            signingConfig(System.getenv('SIGNING_STORE_FILE') ? signingConfigs.release : signingConfigs.debug)
         }
     }
 
