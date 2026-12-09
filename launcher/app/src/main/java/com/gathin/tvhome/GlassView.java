@@ -15,18 +15,23 @@ import android.view.View;
  */
 public class GlassView extends View {
 
+    /** Outer glow room around the tile border (dp); shared with MainActivity.onTileFocused/refitGlass. */
+    static final float GLOW_INSET_DP = 10f;
+
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint specular = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint innerRim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
+    private final RectF innerRect = new RectF();
     private final float density;
     private float radius;
-    /** Glow colour as 0xRRGGBB: white normally, a festival's accent (diya gold) while a festive skin is on. */
+    /** Glow colour as 0xRRGGBB: white normally, or the focused app icon's dominant accent. */
     private int glowRgb = 0xFFFFFF;
-    /** Glow strength: the white glow stays faint, a coloured one needs more alpha to read as warm light. */
-    private int glowAlpha = 0x30;
-    /** glass_style rim or halo: no sheen and no fill, only the crisp rim (and, for halo, a lighter outer glow). */
+    /** Glow strength: vivid coloured halo when accented, clean white glow otherwise. */
+    private int glowAlpha = 0x60;
+    /** glass_style rim or halo: no sheen and no fill, only the crisp rim (and, for halo, a prominent outer glow). */
     private boolean flat;
     private boolean halo;
 
@@ -35,8 +40,11 @@ public class GlassView extends View {
         density = getResources().getDisplayMetrics().density;
         radius = 20f * density;
         rim.setStyle(Paint.Style.STROKE);
-        rim.setStrokeWidth(1.5f * density);
-        rim.setColor(0xCCFFFFFF);
+        rim.setStrokeWidth(3.5f * density);
+        rim.setColor(0xFFFFFFFF);
+        innerRim.setStyle(Paint.Style.STROKE);
+        innerRim.setStrokeWidth(1.0f * density);
+        innerRim.setColor(0xB3FFFFFF);
         glow.setStyle(Paint.Style.STROKE);
         // Cache the slab as a texture. The spring only changes translation, so the GPU can
         // move it without replaying clipPath and the glow on every frame. That path is
@@ -44,19 +52,29 @@ public class GlassView extends View {
         setLayerType(LAYER_TYPE_HARDWARE, null);
     }
 
-    /** Tints the rim and the outer glow; 0 restores the plain white glass. */
+    /** Tints the rim and the outer glow to the focused app's dominant colour; 0 restores crisp white. */
     void setAccent(int argb) {
         if (argb == 0) {
             glowRgb = 0xFFFFFF;
-            glowAlpha = 0x30;
-            rim.setColor(0xCCFFFFFF);
+            glowAlpha = 0x68;
+            rim.setColor(0xFFFFFFFF);
+            innerRim.setColor(0xB3FFFFFF);
         } else {
             glowRgb = argb & 0xFFFFFF;
-            glowAlpha = 0x70;
-            // The rim is the accent lifted towards white, so the edge still reads as glass, not paint.
-            int r = (((glowRgb >> 16) & 0xFF) + 255 * 2) / 3, g = (((glowRgb >> 8) & 0xFF) + 255 * 2) / 3,
-                    b = ((glowRgb & 0xFF) + 255 * 2) / 3;
-            rim.setColor(0xE6000000 | (r << 16) | (g << 8) | b);
+            glowAlpha = 0xD0;
+            // Keep the border saturated and luminous (only ~16% lift toward white) so it stays
+            // unmistakably synced with the app icon's dominant colour from TV viewing distance.
+            int baseR = (glowRgb >> 16) & 0xFF;
+            int baseG = (glowRgb >> 8) & 0xFF;
+            int baseB = glowRgb & 0xFF;
+            int r = (baseR * 5 + 255) / 6;
+            int g = (baseG * 5 + 255) / 6;
+            int b = (baseB * 5 + 255) / 6;
+            rim.setColor(0xFF000000 | (r << 16) | (g << 8) | b);
+            int ir = (baseR + 255 * 2) / 3;
+            int ig = (baseG + 255 * 2) / 3;
+            int ib = (baseB + 255 * 2) / 3;
+            innerRim.setColor(0xCC000000 | (ir << 16) | (ig << 8) | ib);
         }
         invalidate();
     }
@@ -65,7 +83,7 @@ public class GlassView extends View {
     void setStyle(String style) {
         flat = Config.GLASS_RIM.equals(style) || Config.GLASS_HALO.equals(style);
         halo = Config.GLASS_HALO.equals(style);
-        rim.setStrokeWidth((flat ? 2f : 1.5f) * density);
+        rim.setStrokeWidth((halo ? 3.5f : flat ? 2.5f : 2.0f) * density);
         invalidate();
     }
 
@@ -83,26 +101,30 @@ public class GlassView extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        float inset = 6f * density;   // room for the glow
+        float inset = GLOW_INSET_DP * density;   // room for the outer glow
         rect.set(inset, inset, getWidth() - inset, getHeight() - inset);
 
-        // Outer glow: thin rings across the inset, each a little fainter, so it fades out smoothly. Three wide
-        // strokes left visible bands once the glow took an app's colour at a stronger alpha. The hardware layer
-        // caches the result, so the rings cost one draw, not one per frame of the spring.
+        // Outer glow: smooth quadratic falloff rings across the inset. Cached in hardware layer.
         if (!flat || halo) {
-            int rings = 12;
+            int rings = 14;
             float step = inset / rings;
-            int alpha = flat ? glowAlpha / 2 : glowAlpha;
-            glow.setStrokeWidth(step + 0.5f);
+            glow.setStrokeWidth(step + 0.6f);
             for (int i = 0; i < rings; i++) {
                 float o = step * (i + 0.5f);
                 float t = 1f - (float) i / rings;
-                glow.setColor(Math.round(alpha * t) << 24 | glowRgb);
+                int a = Math.round(glowAlpha * t * t);
+                if (a <= 0) continue;
+                glow.setColor((a << 24) | glowRgb);
                 canvas.drawRoundRect(rect.left - o, rect.top - o, rect.right + o, rect.bottom + o, radius + o, radius + o, glow);
             }
         }
         if (flat) {
             canvas.drawRoundRect(rect, radius, radius, rim);
+            float innerShift = rim.getStrokeWidth() * 0.5f;
+            innerRect.set(rect.left + innerShift, rect.top + innerShift,
+                    rect.right - innerShift, rect.bottom - innerShift);
+            float innerRadius = Math.max(0f, radius - innerShift);
+            canvas.drawRoundRect(innerRect, innerRadius, innerRadius, innerRim);
             return;
         }
 

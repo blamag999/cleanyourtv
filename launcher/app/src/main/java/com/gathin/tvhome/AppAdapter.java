@@ -171,6 +171,22 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return Math.max(Math.max(Math.round(80 * density), Math.round(w * MIN_HEIGHT_FIT)), Math.min(w, byHeight));
     }
 
+    /** Height of row_app_library.xml (dp), used to balance the whole grid vertically below the clock. */
+    static final float LIBRARY_ROW_DP = 64f;
+
+    /**
+     * Symmetric top and bottom padding for the plain grid (dock_row false) so app tiles sit balanced
+     * top-to-bottom in the area below the clock and stay fixed in place when all rows fit on screen.
+     */
+    static int balancedVerticalPaddingPx(int gridHeightPx, int appCount, int columns, int itemHeightPx,
+                                         boolean hasLibraryRow, int libraryRowHeightPx, int minPadPx) {
+        if (gridHeightPx <= 0 || columns <= 0 || itemHeightPx <= 0) return minPadPx;
+        int rows = appCount <= 0 ? 0 : (appCount + columns - 1) / columns;
+        int contentHeight = rows * itemHeightPx + (hasLibraryRow ? libraryRowHeightPx : 0);
+        if (contentHeight <= 0) return minPadPx;
+        return Math.max(minPadPx, (gridHeightPx - contentHeight) / 2);
+    }
+
     /** The smallest share of the width-only tile size that fitting rows_below_dock into the height may go to. */
     static final float MIN_HEIGHT_FIT = 0.85f;
 
@@ -483,10 +499,12 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         // The dock has no labels, unless always_show_names asks for them (DockDecoration then makes room in the band).
         // In a single row every tile is the dock's kind: the big title above names it.
         boolean dockKind = DockSlots.inDockRow(dockRow, singleRow, position, dockSize);
-        h.name.setVisibility(dockKind && restNameAlpha == 0f ? View.INVISIBLE : View.VISIBLE);
+        boolean labelInside = e.banner == null && !uniformTiles;
+        h.name.setVisibility((dockKind && restNameAlpha == 0f) || labelInside ? View.INVISIBLE : View.VISIBLE);
         h.inDock = dockKind;
         boolean focused = h.card.isFocused();   // a rebind after reload() can hit the focused tile
         h.name.setAlpha(focused ? 1f : restNameAlpha);
+        if (!animations) h.name.setTranslationY(0f);
         h.card.setScaleX(focused && animations ? focusScale() : 1f);
         h.card.setScaleY(focused && animations ? focusScale() : 1f);
         h.card.setTranslationY(focused && advancedEffects && !dockKind ? -4f * ctx.getResources().getDisplayMetrics().density : 0f);
@@ -574,6 +592,8 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     int appCount() { return items.size(); }
+
+    boolean hasLibraryRow() { return showLibrary; }
 
     boolean isLibraryAt(int position) { return showLibrary && position == items.size(); }
 
@@ -685,15 +705,30 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         return !animations ? 1f : advancedEffects ? 1.12f : 1.10f;
     }
 
-    /** A vivid colour sampled from the app's banner (or icon), cached per entry; a card's accent when it set one. */
+    /** Prominent colour synced with the dominant hue of the app's icon/banner, cached per entry. */
     int ambientColorAt(int position) {
-        if (position < 0 || position >= items.size()) return 0xFF444444;
+        if (position < 0 || position >= items.size()) return 0xFFF2F5FA;
         Entry e = items.get(position);
         if (e.ambient == 0) {
-            e.ambient = uniformTiles && e.banner == null ? dominantColor(e.icon) : vividColor(e.banner != null ? e.banner : e.icon);
+            Drawable art = e.banner != null ? e.banner : e.icon;
+            e.ambient = uniformTiles && e.banner == null ? dominantColor(e.icon) : dominantBorderColor(art);
         }
         return e.ambient;
     }
+
+    /** Lifts the dominant hue to a vivid, luminous border colour; monochrome artwork gets crisp white-silver. */
+    private static int dominantBorderColor(Drawable live) {
+        int dom = dominantColor(live);
+        if (dom == MONOCHROME_FALLBACK) return 0xFFF2F5FA;
+        float[] hsv = new float[3];
+        Color.colorToHSV(dom, hsv);
+        if (hsv[1] < 0.20f) return 0xFFF2F5FA;
+        hsv[1] = Math.min(1f, Math.max(0.75f, hsv[1] * 1.15f));
+        hsv[2] = Math.max(0.92f, hsv[2]);
+        return Color.HSVToColor(hsv);
+    }
+
+    private static final int MONOCHROME_FALLBACK = 0xFF6E6E73;
 
     /** Share of the tile height the icon takes in uniform_tiles mode (onCreateViewHolder). */
     private static final float ICON_SHARE = 0.62f;
@@ -703,10 +738,10 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
      * (a red "new" corner on a blue icon) must not win, as it can with {@link #vividColor}. Grey if none.
      */
     private static int dominantColor(Drawable live) {
-        if (live == null) return 0xFF6E6E73;
+        if (live == null) return MONOCHROME_FALLBACK;
         Drawable d = live.getConstantState() != null ? live.getConstantState().newDrawable().mutate() : live;
         Rect saved = new Rect(d.getBounds());
-        int n = 24;
+        int n = 32;
         Bitmap bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
         d.setBounds(0, 0, n, n);
         d.draw(new Canvas(bmp));
@@ -731,7 +766,7 @@ public class AppAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             }
         }
         bmp.recycle();
-        if (totalWeight < n * n * 0.03f) return 0xFF6E6E73;   // a monochrome icon, like a grey gear
+        if (totalWeight < n * n * 0.03f) return MONOCHROME_FALLBACK;   // a monochrome icon, like a grey gear
         int best = 0;
         for (int i = 1; i < 12; i++) if (weight[i] > weight[best]) best = i;
         if (weight[best] < n * n * 0.03f) {

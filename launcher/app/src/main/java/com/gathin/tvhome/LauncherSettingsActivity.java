@@ -170,6 +170,17 @@ public final class LauncherSettingsActivity extends Activity {
         });
         findViewById(R.id.defaultHomeChoice).setOnClickListener(v ->
                 open(new Intent(this, HomeSettingsActivity.class)));
+        TextView otaUpdateChoice = findViewById(R.id.otaUpdateChoice);
+        if (OtaUpdater.isEnabled(this)) {
+            String ver = OtaUpdater.currentVersionName(this);
+            String avail = OtaUpdater.cachedAvailableTag(this);
+            otaUpdateChoice.setText(avail != null
+                    ? getString(R.string.ota_menu_row_available, avail, ver)
+                    : getString(R.string.ota_menu_row, ver));
+            otaUpdateChoice.setOnClickListener(v -> OtaUpdater.checkInteractive(this));
+        } else {
+            otaUpdateChoice.setVisibility(View.GONE);
+        }
         findViewById(R.id.tvSettingsChoice).setOnClickListener(v ->
                 open(SystemSettings.intent(this, Settings.ACTION_SETTINGS)));
         refresh();

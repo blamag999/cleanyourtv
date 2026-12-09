@@ -186,6 +186,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** config show_inputs_pill: false keeps the Inputs pill hidden even when the TV has inputs. */
     private boolean showInputsPill = true;
     private TextView btnWifi;
+    /** The visible network icon button in the 4-icon simple top bar (switches between Wi-Fi and Ethernet). */
+    private TextView simpleNetworkButton;
+    private int simpleNetworkIcon;
+    /** Cached layout config flags needed to recompute balanced vertical padding after reloadTiles(). */
+    private int cfgRowsBelowDock;
+    private boolean cfgDockTitle;
     /** The network pill's icon as last set, so a refresh that changes nothing does not lay the top bar out again. */
     private int wifiIcon;
     /** The pills have been filled in once; later resumes refresh them after the first frame. */
@@ -380,17 +386,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             handler.post(MainActivity.this::updateWifiLabel);
         }
 
-        /** wifi_status_warnings follows validation; signal-strength updates also land here, so skip those. */
+        /** wifi_status_warnings follows validation; also refresh when transport switches between Wi-Fi and Ethernet. */
         private boolean lastValidated;
+        private boolean lastEthernet;
+        private boolean lastWifi;
 
         @Override
         public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities caps) {
             boolean validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            boolean ethernet = caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
+            boolean wifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
             // open_on_start_network_wait: the boot's app opens on the first validated network.
             if (validated && startPending != null) handler.post(openWhenOnline);
-            if (validated == lastValidated) return;
+            boolean transportChanged = ethernet != lastEthernet || wifi != lastWifi;
+            boolean validatedChanged = validated != lastValidated;
+            lastEthernet = ethernet;
+            lastWifi = wifi;
             lastValidated = validated;
-            if (wifiNoInternetTint != null) handler.post(MainActivity.this::updateWifiLabel);
+            if (transportChanged || (validatedChanged && wifiNoInternetTint != null)) {
+                handler.post(MainActivity.this::updateWifiLabel);
+            }
         }
     };
     /** Shows the Inputs pill once the TV registers an input: at boot HDMI inputs can appear after Home is shown. */
@@ -608,6 +623,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // The rotation runs on the clock that never jumps: setting the TV's time must not stall or stretch a turn.
         rotationStart = SystemClock.elapsedRealtime();
         showStats = cfg.showStats;
+        cfgRowsBelowDock = cfg.rowsBelowDock;
+        cfgDockTitle = cfg.dockTitle;
+        if (showStats) {
+            stats.setVisibility(View.VISIBLE);
+            showStatsReading(new StatReading(-1, -1));
+        }
+        OtaUpdater.cleanupCachedApk(this);
+        handler.postDelayed(() -> {
+            if (!isDestroyed()) OtaUpdater.checkSilentlyIfDue(this);
+        }, 4000L);
         inputsConnectedOnly = cfg.inputsConnectedOnly;
         inputsCecStateOnly = cfg.inputsCecStateOnly;
         shamsi = cfg.shamsiDate;
@@ -648,21 +673,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
             /**
              * Every "bring this tile on screen" scroll lands here, both RecyclerView's own on focus and
-             * onTileFocused's. The stock version treats the grid's top padding as the visible top, but that
-             * padding only pushes the dock down the screen: grid rows scroll up into it. With the stock rule,
-             * Up into a row above the padding dragged that row down to the padding line, cut it off at the
-             * bottom of the screen and could scroll the focused tile out entirely, dropping focus into the
-             * top bar. Grid tiles now scroll just enough to show the rect between the grid's top edge and its
-             * bottom; dock tiles are left to onTileFocused, which parks the dock row on the padding line.
+             * onTileFocused's. When all rows fit in the balanced grid below the clock, never scroll so
+             * every icon stays fixed in place.
              */
             @Override
             public boolean requestChildRectangleOnScreen(@NonNull RecyclerView parent, @NonNull View child,
                                                          @NonNull Rect rect, boolean immediate,
                                                          boolean focusedChildVisible) {
                 if (singleRow) {
-                    // Sideways: scroll just enough to bring the tile's cell inside the padding. Cells are a
-                    // column wide, so the row moves a whole tile at a time and the tiles stay on the columns.
-                    // The whole cell, not the card rect passed in: the card is narrower and centred in it.
                     int left = child.getLeft();
                     int right = child.getRight();
                     int dx;
@@ -675,16 +693,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     return true;
                 }
                 if (dockRow && getPosition(child) < COLUMNS) return false;
+                if (!dockRow && !parent.canScrollVertically(-1) && !parent.canScrollVertically(1)) {
+                    return false;
+                }
                 int top = child.getTop() + rect.top;
                 int bottom = top + rect.height();
-                // A row already fully on screen stays put, even inside the bottom padding (the last row
-                // rows_below_dock leaves visible ends there; nudging it up was the bug). A row that has to scroll
-                // in still stops at the padding line, clear of the screen edge, as before.
+                int limitTop = !dockRow && getPosition(child) < COLUMNS ? getPaddingTop() : 0;
                 int limitBottom = getHeight() - getPaddingBottom();
                 int dy;
-                if (top < 0) dy = top;
+                if (top < limitTop) dy = top - limitTop;
                 else if (bottom <= getHeight()) dy = 0;
-                else dy = Math.min(top, bottom - limitBottom);
+                else dy = Math.min(top - limitTop, bottom - limitBottom);
                 if (dy == 0) return false;
                 if (immediate || reducedMotion || !animations) parent.scrollBy(0, dy);
                 else parent.smoothScrollBy(0, dy);
@@ -723,17 +742,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         adapter.setSavedOrder(Order.ranks(savedOrder, dockApps), Order.docked(savedOrder, dockApps));
         grid.setAdapter(adapter);
 
-        // Leave an empty tile-height between the header and the dock.
+        // Balance the icon grid vertically from the clock area downwards and keep positions fixed.
         grid.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            int width = r - l - grid.getPaddingLeft() - grid.getPaddingRight();
-            if (width <= 0) return;
-            int tile = AppAdapter.tileWidthPx(width, b - t, COLUMNS, cfg.rowsBelowDock,
-                    cfg.dockTitle, cfg.dockRow, density);
-            int gap = AppAdapter.tileHeightPx(tile);
-            if (grid.getPaddingTop() != gap) {
-                grid.setPadding(grid.getPaddingLeft(), gap, grid.getPaddingRight(), grid.getPaddingBottom());
-                grid.post(grid::requestLayout);
-            }
+            updateGridBalance();
             grid.post(this::refitGlass);
         });
 
@@ -1272,6 +1283,43 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         lastFocusedKey = returnKey;
         lastFocused = returnSlot;
         packageSequence = currentPackageSequence(packageSequence);
+        updateGridBalance();
+    }
+
+    /**
+     * Keeps app tiles vertically balanced top-to-bottom from the clock area downwards.
+     * With dock_row off, applies symmetric top/bottom padding based on actual grid content height so
+     * icons sit centered and fixed in place when all rows fit on screen.
+     */
+    private void updateGridBalance() {
+        if (grid == null || adapter == null) return;
+        int width = grid.getWidth() - grid.getPaddingLeft() - grid.getPaddingRight();
+        int height = grid.getHeight();
+        if (width <= 0 || height <= 0) return;
+        int tileW = AppAdapter.tileWidthPx(width, height, COLUMNS, cfgRowsBelowDock,
+                cfgDockTitle, dockRow, density);
+        int tileH = AppAdapter.tileHeightPx(tileW);
+        int padTop;
+        int padBottom;
+        if (!dockRow && !singleRow) {
+            int itemH = AppAdapter.itemHeightPx(tileH, false, density);
+            int libraryH = Math.round(AppAdapter.LIBRARY_ROW_DP * density);
+            int minPad = Math.round(14f * density);
+            int balanced = AppAdapter.balancedVerticalPaddingPx(height, adapter.appCount(), COLUMNS,
+                    itemH, adapter.hasLibraryRow(), libraryH, minPad);
+            padTop = balanced;
+            padBottom = balanced;
+        } else {
+            padTop = tileH;
+            padBottom = grid.getPaddingBottom();
+        }
+        if (grid.getPaddingTop() != padTop || grid.getPaddingBottom() != padBottom) {
+            grid.setPadding(grid.getPaddingLeft(), padTop, grid.getPaddingRight(), padBottom);
+            grid.post(() -> {
+                grid.requestLayout();
+                refitGlass();
+            });
+        }
     }
 
     /**
@@ -1690,6 +1738,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         reordering = false;
         dimOthers();   // drop() ran while reordering was still on; restore full brightness now the mode is off
         adapter.setReordering(false);
+        glassAccent = -1;
         glass.setAccent(festive ? festival.accentColor() : 0);
         btnReorder.setActivated(false);
         List<String> keys = adapter.movableKeys();
@@ -1840,7 +1889,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         Rect r = tileRect;
         r.set(0, 0, card.getWidth(), card.getHeight());
         root.offsetDescendantRectToMyCoords(card, r);
-        float pad = 6f * density;        // matches GlassView's glow inset
+        float pad = GlassView.GLOW_INSET_DP * density;        // matches GlassView's glow inset
         float scale = adapter.focusScale();
         float w = card.getWidth() * scale + 2 * pad;
         float h = card.getHeight() * scale + 2 * pad;
@@ -1910,7 +1959,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(pos);
         View card = vh == null ? null : vh.itemView.findViewById(R.id.card);
         if (card == null || card.getWidth() <= 0 || !card.isFocused()) return;
-        float pad = 6f * density;
+        float pad = GlassView.GLOW_INSET_DP * density;
         float scale = adapter.focusScale();
         int w = (int) (card.getWidth() * scale + 2 * pad);
         int h = (int) (card.getHeight() * scale + 2 * pad);
@@ -2311,32 +2360,56 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             rememberTopViewport();
             open(systemIntent(Settings.ACTION_SETTINGS));
         });
-        if (RemoteButtonSettings.supported()) {
-            settings.setOnLongClickListener(v -> {
-                v.requestFocus();
-                rememberTopAction(v);
-                rememberTopViewport();
-                RemoteButtonSettings.show(this);
-                return true;
-            });
-        } else {
-            settings.setOnLongClickListener(null);
-        }
+        settings.setOnLongClickListener(v -> {
+            v.requestFocus();
+            rememberTopAction(v);
+            rememberTopViewport();
+            showCustomSettingsMenu();
+            return true;
+        });
 
         TextView power = simpleTopAction(bar, R.string.power_menu, R.drawable.simple_restart, v -> showPowerConfirmation());
-        TextView wifi = simpleTopAction(bar, R.string.wifi, R.drawable.ic_wifi,
+        simpleNetworkButton = simpleTopAction(bar, R.string.wifi, R.drawable.ic_wifi,
                 v -> open(systemIntent(Settings.ACTION_WIFI_SETTINGS)));
+        simpleNetworkIcon = R.drawable.ic_wifi;
         TextView wallpaper = simpleTopAction(bar, R.string.wallpaper_label, R.drawable.simple_wallpaper, this::showScenePicker);
         int index = bar.indexOfChild(settings);
         if (getResources().getBoolean(R.bool.rtl_menu_bar)) {
             bar.addView(wallpaper, index + 1);
-            bar.addView(wifi, index + 2);
+            bar.addView(simpleNetworkButton, index + 2);
             bar.addView(power, index + 3);
         } else {
             bar.addView(power, index);
-            bar.addView(wifi, index + 1);
+            bar.addView(simpleNetworkButton, index + 1);
             bar.addView(wallpaper, index + 2);
         }
+    }
+
+    private void showCustomSettingsMenu() {
+        List<CharSequence> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        if (RemoteButtonSettings.supported()) {
+            labels.add(getText(R.string.remote_button_settings));
+            actions.add(() -> RemoteButtonSettings.show(this));
+        }
+        if (OtaUpdater.isEnabled(this)) {
+            String ver = OtaUpdater.currentVersionName(this);
+            String avail = OtaUpdater.cachedAvailableTag(this);
+            labels.add(avail != null
+                    ? getString(R.string.ota_menu_row_available, avail, ver)
+                    : getString(R.string.ota_menu_row, ver));
+            actions.add(() -> OtaUpdater.checkInteractive(this));
+        }
+        labels.add(getText(R.string.reorder));
+        actions.add(this::toggleReorder);
+        labels.add(getText(R.string.launcher_settings));
+        actions.add(() -> startActivityForResult(
+                new Intent(this, LauncherSettingsActivity.class), LAUNCHER_SETTINGS_REQUEST));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.launcher_settings)
+                .setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> actions.get(which).run())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private TextView simpleTopAction(ViewGroup bar, int label, int icon, View.OnClickListener action) {
@@ -3112,30 +3185,41 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         try {
             ConnectivityManager cm = getApplicationContext().getSystemService(ConnectivityManager.class);
             boolean wifi = false, ethernet = false;
-            // All networks, not just the active one: with a VPN up the active network is the VPN itself.
-            for (Network net : cm != null ? cm.getAllNetworks() : new Network[0]) {
-                NetworkCapabilities caps = cm.getNetworkCapabilities(net);
-                if (caps == null) continue;
-                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
-                    vpn = true;
-                    continue;
+            boolean activeWifi = false, activeEthernet = false;
+            if (cm != null) {
+                Network active = cm.getActiveNetwork();
+                NetworkCapabilities activeCaps = active != null ? cm.getNetworkCapabilities(active) : null;
+                if (activeCaps != null && !activeCaps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                    if (activeCaps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) activeEthernet = true;
+                    if (activeCaps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) activeWifi = true;
                 }
-                if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) continue;
-                online = true;
-                // Android reached the internet through it; a captive portal stays unvalidated until login.
-                if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) validated = true;
-                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) ethernet = true;
-                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) wifi = true;
+                // All networks, not just the active one: with a VPN up the active network is the VPN itself.
+                for (Network net : cm.getAllNetworks()) {
+                    NetworkCapabilities caps = cm.getNetworkCapabilities(net);
+                    if (caps == null) continue;
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                        vpn = true;
+                        continue;
+                    }
+                    if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) continue;
+                    online = true;
+                    // Android reached the internet through it; a captive portal stays unvalidated until login.
+                    if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) validated = true;
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) ethernet = true;
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) wifi = true;
+                }
             }
-            if (!online) {
+            boolean useEthernet = activeEthernet || (!activeWifi && ethernet);
+            boolean useWifi = activeWifi || (!useEthernet && wifi);
+            if (!online && !activeEthernet && !activeWifi) {
                 text = getString(R.string.offline);
                 vpn = false;
-            } else if (ethernet) {
+            } else if (useEthernet) {
                 text = getString(R.string.ethernet);
                 icon = R.drawable.ic_ethernet;
                 flame = 4;
                 steady = true;
-            } else if (wifi) {
+            } else if (useWifi) {
                 WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
                 WifiInfo info = wm != null ? wm.getConnectionInfo() : null;
                 String ssid = info != null ? info.getSSID() : null;
@@ -3147,6 +3231,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         } catch (Exception ignored) {
         }
+        String networkDescription = text;
         // With a VPN app configured, a VPN that is down matters too: show a red "VPN off" capsule then.
         boolean vpnDown = !vpn && online && !vpnApp.isEmpty();
         if (vpnPill) updateVpnPill(vpn);
@@ -3181,6 +3266,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (wifiIconOnly) {
             btnWifi.setContentDescription(btnWifi.getText());
             btnWifi.setText(null);
+        }
+        if (simpleNetworkButton != null) {
+            if (icon != simpleNetworkIcon) {
+                simpleNetworkIcon = icon;
+                simpleNetworkButton.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
+            }
+            simpleNetworkButton.setContentDescription(networkDescription);
         }
         if (festive && lamp != null) {
             if (online && flame == 0) flame = 3;   // online some other way (cellular, USB tethering)
